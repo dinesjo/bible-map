@@ -1,0 +1,236 @@
+.atlas-bar {
+  position: relative;
+  z-index: 100;
+  display: grid;
+  align-items: center;
+  grid-template-columns: max-content minmax(180px, 42%) auto auto;
+  gap: clamp(12px, 2vw, 36px);
+  justify-content: space-between;
+  padding: 14px clamp(16px, 2vw, 36px);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: fit-content;
+  color: var(--ink);
+  text-decoration: none;
+}
+.brand-mark {
+  width: 42px;
+  height: 42px;
+}
+.brand-name {
+  margin: 0;
+  font: 700 clamp(24px, 2.25vw, 36px)/1.1 var(--font-serif);
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+.atlas-bar .search-shell {
+  background: #faf9f5;
+  gap: 14px;
+  border-radius: var(--radius-card);
+}
+.atlas-bar .search-shell input {
+  font-family: var(--font-serif);
+  font-size: clamp(16px, 1.25vw, 19px);
+}
+.search-shell svg {
+  flex-shrink: 0;
+  color: var(--ink);
+}
+.search-shell kbd {
+  font: 500 15px/1 var(--font-body);
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+.search-shell:focus-within kbd,
+.search-shell:has(input:not(:placeholder-shown)) kbd {
+  display: none;
+}
+#searchClear {
+  min-height: 36px;
+  width: 34px;
+  margin-right: -8px;
+}
+.route-picker {
+  position: relative;
+  justify-self: end;
+}
+.atlas-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.atlas-bar .button {
+  white-space: nowrap;
+  padding-inline: 10px;
+  font-weight: 550;
+  font-size: 16px;
+}
+.atlas-bar .button svg {
+  width: 22px;
+  height: 22px;
+}
+.atlas-bar .button .route-picker-icon {
+  width: 17px;
+  transition: transform var(--speed);
+}
+.route-picker.is-open .route-picker-icon {
+  transform: rotate(180deg);
+}
+.toolbar-divider {
+  height: 28px;
+  width: 1px;
+  background: var(--line-strong);
+  margin-inline: 8px;
+}
+#activeFilterCount {
+  font: 600 12px/20px var(--font-body);
+  width: 20px;
+  border-radius: 50%;
+  background: var(--copper);
+  color: white;
+}
+#shareButton:not(.is-copied) svg:nth-child(2),
+#shareButton.is-copied svg:first-child {
+  display: none;
+}
+#shareStatus:not(:empty) {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 24px;
+  padding: 10px 16px;
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: white;
+  box-shadow: var(--shadow-soft);
+  font-size: 14px;
+}
+@media (max-width: 1270px) {
+  .atlas-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 12px;
+  }
+  .atlas-actions {
+    gap: 4px;
+  }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+  .brand-block {
+    gap: 9px;
+  }
+  .atlas-bar .button {
+    font-size: 15px;
+    gap: 7px;
+  }
+}
+@media (max-width: 1080px), (max-height: 500px) {
+  #shareButton span,
+  .toolbar-divider,
+  .search-shell kbd {
+    display: none;
+  }
+  .atlas-bar .button {
+    padding-inline: 8px;
+    min-width: 44px;
+  }
+}
+@media (max-width: 960px), (max-height: 500px) {
+  .atlas-actions {
+    gap: 0;
+  }
+  #filterToggle span,
+  #routePickerButton svg:first-child {
+    display: none;
+  }
+  #filterToggle {
+    position: relative;
+  }
+  #activeFilterCount {
+    position: absolute;
+    right: -2px;
+    top: -3px;
+  }
+  .atlas-bar .search-shell {
+    gap: 9px;
+    padding-inline: 11px;
+  }
+}
+@media (max-width: 760px), (max-height: 500px) {
+  .atlas-bar {
+    position: absolute;
+    inset: 0 0 auto;
+    grid-template-columns: minmax(0, 1fr) 112px;
+    grid-template-rows: 36px 44px;
+    gap: 12px 10px;
+    padding: calc(12px + var(--safe-top)) max(12px, var(--safe-right)) 14px
+      max(12px, var(--safe-left));
+  }
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+  }
+  .brand-name {
+    font-size: 23px;
+  }
+  .atlas-bar > .search-shell {
+    grid-row: 2;
+    grid-column: 1;
+    height: 44px;
+  }
+  .atlas-bar > .search-shell.is-expanded {
+    grid-column: 1/-1;
+  }
+  .atlas-bar:has(.is-expanded) > .route-picker {
+    visibility: hidden;
+  }
+  .route-picker {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  #routePickerButton {
+    width: 112px;
+    font-size: 14px;
+    border-color: var(--line-strong);
+  }
+  .atlas-actions {
+    position: absolute;
+    top: calc(8px + var(--safe-top));
+    right: max(12px, var(--safe-right));
+  }
+}
+@media (max-height: 500px) and (min-width: 500px) {
+  .atlas-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: 44px;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  .brand-mark {
+    display: none;
+  }
+  .brand-name {
+    font-size: 20px;
+  }
+  .atlas-bar > .search-shell {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .atlas-bar > .search-shell.is-expanded {
+    grid-column: 2/4;
+  }
+  .route-picker {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .atlas-actions {
+    position: static;
+    grid-column: 4;
+  }
+}

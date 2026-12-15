@@ -50,7 +50,11 @@ Map rendering uses MapLibre GL JS under the BSD 3-Clause License.
 
 ## Interface fonts
 
-The interface self-hosts Newsreader and Source Sans 3 under the SIL Open Font License 1.1. Their license texts are distributed alongside the font files in `public/fonts/Newsreader-OFL.txt` and `public/fonts/SourceSans3-LICENSE.md`.
+The interface self-hosts variable Lora and DM Sans from Fontsource under the SIL Open Font License 1.1. License texts are distributed in `public/fonts/Lora-OFL.txt` and `public/fonts/DM-Sans-OFL.txt`. The previous Newsreader and Source Sans 3 files remain available at their original URLs with their licenses in the same directory.
+
+## Artwork
+
+The Jerusalem panorama is an AI-generated decorative illustration of the modern skyline. It is independent of the OpenBible data and provides no evidence for historical locations.
 
 ## Editorial notes and passage links
 

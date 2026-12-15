@@ -104,7 +104,7 @@ function dashboard() {
     <table><caption>Request counts since this server started</caption><thead><tr><th scope="col">Resource</th><th scope="col">Requests</th><th scope="col">Held</th><th scope="col">Failures</th></tr></thead><tbody>${counters}</tbody></table></body></html>`;
 }
 
-const mime = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
+const mime = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
 async function updateScenario(request, response) {
   let body = "";
   for await (const chunk of request) {

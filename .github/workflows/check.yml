@@ -30,6 +30,13 @@ jobs:
       - name: Check app
         run: npm run check
 
+      # Share the previous step's dist/ and the runner's installed browser.
+      - name: Check reader interactions
+        timeout-minutes: 1
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: npm run test:ui:smoke
+
       - name: Build production image
         run: docker build --pull --tag bible-map:check .
 

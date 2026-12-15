@@ -1,0 +1,53 @@
+@import "@fontsource-variable/lora";
+@import "@fontsource-variable/dm-sans";
+:root {
+  color-scheme: light;
+  --paper: #fffdf9;
+  --paper-strong: #ffffff;
+  --paper-soft: #f6f4ee;
+  --paper-muted: #ece9e1;
+  --ink: #093b3c;
+  --ink-soft: #536160;
+  --ink-faint: #616967;
+  --line: #e3ded4;
+  --line-strong: #c6c1b7;
+  --teal: #064b49;
+  --copper: #914719;
+  --ochre: #9c712d;
+  --moss: #69764b;
+  --lapis: #405f7a;
+  --shadow: 0 16px 48px rgb(23 45 34 / 14%);
+  --shadow-soft: 0 3px 14px rgb(23 45 34 / 9%);
+  --font-serif: "Lora Variable", Georgia, serif;
+  --font-body: "DM Sans Variable", "Avenir Next", sans-serif;
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --app-viewport-height: 100svh;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --panel-width: clamp(380px, 34.5vw, 540px);
+  --gutter: clamp(22px, 2vw, 32px);
+  --accent-soft: #f7ecde;
+  --selected: #e6f0ec;
+  --ease: cubic-bezier(0.2, 0.7, 0.25, 1);
+  --speed: 160ms;
+  --radius-sm: 7px;
+}
+@media (max-width: 960px) {
+  :root {
+    --panel-width: 345px;
+    --gutter: 20px;
+  }
+}
+@media (max-width: 380px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --speed: 0ms;
+  }
+}
