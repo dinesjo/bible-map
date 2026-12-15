@@ -69,7 +69,7 @@ export function atlasLayers({ placeCount, mobile, confidenceColors }) {
       id: id.cluster, type: "circle", source: ATLAS_SOURCE, filter: clustered,
       layout: { "circle-sort-key": clusterOrder },
       paint: {
-        "circle-radius": clusterRadius, "circle-color": ["case", selectedCluster, "#a54e35", "#315d50"],
+        "circle-radius": clusterRadius, "circle-color": ["case", selectedCluster, "#a54e35", "#064b49"],
         "circle-opacity": .96, "circle-stroke-color": "#fffaf0", "circle-stroke-width": 2
       }
     },

@@ -1,0 +1,125 @@
+.map-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: none;
+  background: var(--paper-soft);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.map-fallback.is-visible {
+  display: block;
+}
+/* On desktop the complete results replace the short index beside the reader. */
+@media (min-width: 761px) and (min-height: 501px) {
+  .atlas-workspace:has(.map-fallback.is-visible) > .map-places-panel {
+    left: 0;
+    right: var(--panel-width);
+    width: auto;
+    border-left: none;
+    padding-inline: max(0px, (100% - var(--panel-width) - 820px) / 2);
+  }
+}
+.place-index {
+  max-width: 850px;
+  margin: auto;
+  padding: clamp(20px, 5cqw, 56px);
+}
+.index-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.index-notice .button {
+  margin-left: auto;
+}
+.index-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 0;
+}
+.index-heading h2 {
+  margin: 0;
+  font: 600 clamp(26px, 5cqw, 42px)/1.12 var(--font-serif);
+  letter-spacing: -0.04em;
+}
+.place-index ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-strong);
+}
+.place-index .index-entry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.place-index .index-entry .place-row-copy strong {
+  color: var(--ink);
+  font: 550 20px/1.3 var(--font-serif);
+}
+.place-index .index-entry .place-row-copy small {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.place-index .index-entry .place-row-copy {
+  overflow-wrap: anywhere;
+}
+.index-entry:hover {
+  background: var(--paper);
+}
+.index-entry[aria-current="true"] {
+  background: var(--selected);
+  box-shadow: inset 3px 0 var(--teal);
+}
+.index-entry svg {
+  flex: none;
+}
+.index-more {
+  width: 100%;
+  margin-block: 16px;
+}
+@media (max-width: 760px), (max-height: 500px) {
+  .map-fallback {
+    top: calc(119px + var(--safe-top));
+    padding-bottom: var(--safe-bottom);
+  }
+  .has-mobile-place .map-fallback {
+    padding-bottom: calc(28px + var(--place-peek-height, 80px));
+  }
+  .place-index {
+    padding: 10px 16px;
+  }
+  .index-heading {
+    padding: 10px 0 16px;
+    flex-wrap: wrap;
+  }
+  .place-index .index-entry {
+    padding: 10px;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .place-index .index-entry .place-row-copy strong {
+    font-size: 17px;
+  }
+}
+@media (max-height: 500px) and (min-width: 500px) {
+  .map-fallback {
+    top: 61px;
+  }
+}
+@media (max-width: 760px) and (min-height: 651px) {
+  .has-journey .map-fallback {
+    top: calc(183px + var(--safe-top));
+  }
+}

@@ -1,3 +1,10 @@
+import { PlaceList } from "./components/place-list";
+import { mount } from "./components/mount";
+import { Toolbar, JourneyMenu } from "./components/toolbar";
+import { Filters, ActiveFilters } from "./components/filters";
+import { About } from "./components/about";
+import { detailTabs, PlacePanel } from "./components/reader";
+import { PlaceIndex } from "./components/place-index";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
   DEFAULT_SELECTED_PLACE_ID,
@@ -57,7 +64,6 @@ const {
   clusterHit: CLUSTER_HIT_LAYER_ID, stackHit: COORDINATE_STACK_HIT_LAYER_ID
 } = ATLAS_LAYERS;
 const confidenceOrder = ["high", "medium", "low", "unknown"];
-const detailTabs = ["overview", "references", "evidence"];
 const REFERENCE_PAGE_SIZE = 160;
 const PLACE_LIST_PAGE_SIZE = 160;
 const sheetStates = ["peek", "full"];
@@ -79,15 +85,17 @@ const scrollEdgeConfigs = [
   { selector: ".detail-tabs", axis: "x" }
 ];
 
+mount(".atlas-bar", Toolbar)({});
+const updateJourneyMenu = mount("#routeMenu", JourneyMenu);
+const updateFilters = mount(".filter-stack", Filters);
+const updatePanel = mount("#detailCard", PlacePanel);
+const updateList = mount("#placeList", PlaceList);
+const updateIndex = mount("#mapFallback", PlaceIndex);
+
 const routePicker = document.getElementById("routePicker");
 const routePickerButton = document.getElementById("routePickerButton");
-const routePickerText = document.getElementById("routePickerText");
 const routeMenu = document.getElementById("routeMenu");
 const routeMenuScrim = document.getElementById("routeMenuScrim");
-const testamentFilters = document.getElementById("testamentFilters");
-const confidenceFilters = document.getElementById("confidenceFilters");
-const bookFilters = document.getElementById("bookFilters");
-const typeFilters = document.getElementById("typeFilters");
 const detailCard = document.getElementById("detailCard");
 const placeList = document.getElementById("placeList");
 const searchForm = document.getElementById("searchForm");
@@ -103,7 +111,8 @@ const summaryText = document.getElementById("summaryText");
 const visibleCount = document.getElementById("visibleCount");
 const activeFilterCount = document.getElementById("activeFilterCount");
 const listCounter = document.getElementById("listCounter");
-const activeFilters = document.getElementById("activeFilters");
+const updateActiveFilters = mount("#activeFilters", ActiveFilters);
+const updateAbout = mount("#aboutContent", About);
 const compassReset = document.getElementById("compassReset");
 const zoomIn = document.getElementById("zoomIn");
 const zoomOut = document.getElementById("zoomOut");
@@ -446,7 +455,8 @@ function syncSearchControls() {
   searchClear.hidden = !state.search.trim();
   placesSearchClear.hidden = !state.search.trim();
   const placeholder = getActiveRoute() ? "Search this journey" : "Place or Bible reference";
-  searchInput.placeholder = window.matchMedia(COMPACT_LANDSCAPE_MEDIA_QUERY).matches ? "Search" : placeholder;
+  const width = searchForm.clientWidth;
+  searchInput.placeholder = width < 225 ? "Search" : width < 420 || getActiveRoute() ? placeholder : "Search places or Bible references";
   placesSearchInput.placeholder = placeholder;
   document.querySelector('label[for="searchInput"]').textContent = getActiveRoute() ? "Search this journey" : "Search places or Bible references";
   document.querySelector('label[for="placesSearchInput"]').textContent = getActiveRoute() ? "Search journey stops" : "Search current places";
@@ -476,7 +486,6 @@ function resetCurrentContext() {
 
 function revealSearchResults() {
   activeCoordinateStackKey = null;
-  if (isMobileLayout()) setPlaceSheetState("peek", { animate: false });
   setDrawer("places", true);
   requestAnimationFrame(() => {
     if (openDrawer !== "places") return;
@@ -737,8 +746,7 @@ function revealActiveScrollItem(container) {
   const active = container.querySelector(".is-active, [aria-selected='true']");
   if (!active) return;
 
-  const activeKey = active.getAttribute("data-detail-tab")
-    || active.id
+  const activeKey = active.id
     || active.textContent?.trim()
     || "";
   if (container.dataset.activeScrollKey === activeKey) return;
@@ -1127,13 +1135,11 @@ function showShareFeedback(message, copied) {
   shareButtonText.textContent = copied ? "Copied" : "Try again";
   shareButton.classList.toggle("is-copied", copied);
   shareButton.classList.add("has-feedback");
-  shareButton.querySelector("use")?.setAttribute("href", copied ? "#icon-check" : "#icon-link");
   shareFeedbackTimer = window.setTimeout(() => {
     shareStatus.textContent = "";
     shareButtonText.textContent = "Share";
     shareButton.classList.remove("is-copied");
     shareButton.classList.remove("has-feedback");
-    shareButton.querySelector("use")?.setAttribute("href", "#icon-link");
   }, 2200);
 }
 
@@ -1246,7 +1252,7 @@ function releaseOverlayHistoryEntry() {
   }
 }
 
-function syncOverlayHistory() {
+function syncOverlayHistory({ persistView = true } = {}) {
   if (overlayHistorySyncPaused || restoringUrlState) return;
 
   if (hasDismissibleMobileOverlay()) {
@@ -1255,7 +1261,7 @@ function syncOverlayHistory() {
   }
 
   releaseOverlayHistoryEntry();
-  if (!overlayHistoryActive && !overlayHistoryReleasePending && urlStateReady) {
+  if (persistView && !overlayHistoryActive && !overlayHistoryReleasePending && urlStateReady) {
     try { window.history.replaceState(durableHistoryState(), "", window.location.href); } catch { /* Keep the view usable without history storage. */ }
   }
 }
@@ -1270,7 +1276,7 @@ function syncPlaceSheetSummaryState() {
   const detailsOpen = isMobileLayout() && state.placeSheet === "full" && hasSelectedPlace();
   mobilePlaceSummary.setAttribute("aria-expanded", String(detailsOpen));
   mobilePlaceSummary.removeAttribute("aria-label");
-  mobilePlaceSummaryAction.textContent = detailsOpen ? "Map" : "Details";
+  mobilePlaceSummaryAction.textContent = detailsOpen ? "Close" : "Details";
 }
 
 function syncPlaceDetailSurface() {
@@ -1291,7 +1297,7 @@ function syncPlaceDetailSurface() {
   if (detailsOpen) {
     inspectorPanel.setAttribute("role", "dialog");
     inspectorPanel.setAttribute("aria-modal", "true");
-    inspectorPanel.setAttribute("aria-labelledby", "mobilePlaceSummaryTitle");
+    inspectorPanel.setAttribute("aria-labelledby", "detailPlaceTitle");
   } else {
     inspectorPanel.removeAttribute("role");
     inspectorPanel.removeAttribute("aria-modal");
@@ -1311,7 +1317,7 @@ function syncPlaceSummaryHeight() {
   return true;
 }
 
-function setPlaceSheetState(nextState, { updateMapPadding = true, animate = true } = {}) {
+function setPlaceSheetState(nextState, { updateMapPadding = true, animate = true, persistView = true } = {}) {
   if (!sheetStates.includes(nextState)) return;
   if (nextState === "full" && (!isMobileLayout() || !hasSelectedPlace())) nextState = "peek";
   const previousState = state.placeSheet;
@@ -1330,7 +1336,7 @@ function setPlaceSheetState(nextState, { updateMapPadding = true, animate = true
   }
   syncDetailScrollState();
   requestAnimationFrame(syncDetailScrollState);
-  syncOverlayHistory();
+  syncOverlayHistory({ persistView });
 }
 
 function cyclePlaceSheetState() {
@@ -1461,28 +1467,9 @@ function endDismissDrag(event) {
   clearDismissDragStyles(drag.panel);
 }
 
-function focusRenderedDetailTab(tab) {
-  requestAnimationFrame(() => {
-    const target = detailCard.querySelector(`[role="tab"][data-detail-tab="${tab}"]`);
-    target?.focus({ preventScroll: true });
-  });
-}
-
-function setDetailTab(
-  tab,
-  place = placeById(state.selectedId),
-  visiblePlaces = visiblePlacesCache,
-  { restoreFocus = false } = {}
-) {
-  if (!detailTabs.includes(tab) || !place) return false;
-  const previousTab = state.detailTab;
-  const changedTab = state.detailTab !== tab;
-  if (!changedTab) {
-    if (restoreFocus) focusRenderedDetailTab(tab);
-    return false;
-  }
-
-  if (changedTab) rememberDetailScroll(place.id, previousTab);
+function setDetailTab(tab, place, visiblePlaces) {
+  if (!detailTabs.includes(tab) || !place || state.detailTab === tab) return false;
+  rememberDetailScroll(place.id, state.detailTab);
   const nextScrollTop = detailScrollPositions.get(detailScrollKey(place.id, tab)) || 0;
   state.detailTab = tab;
   detailCard.dataset.tab = tab;
@@ -1492,28 +1479,7 @@ function setDetailTab(
     state.referenceLimit = REFERENCE_PAGE_SIZE;
   }
 
-  const tabList = detailCard.querySelector(".detail-tabs");
-  const renderedTabs = [...detailCard.querySelectorAll("[role='tab'][data-detail-tab]")];
-  const renderedPanels = [...detailCard.querySelectorAll("[role='tabpanel']")];
-  const canUpdateInPlace = detailPlaceId === place.id
-    && tabList
-    && renderedTabs.length === detailTabs.length
-    && renderedPanels.length === detailTabs.length;
-
-  if (!canUpdateInPlace) {
-    renderDetails(place, visiblePlaces);
-  } else {
-    renderedTabs.forEach((button) => {
-      const active = button.dataset.detailTab === tab;
-      button.classList.toggle("is-active", active);
-      button.setAttribute("aria-selected", String(active));
-      button.tabIndex = active ? 0 : -1;
-    });
-    renderedPanels.forEach((panel) => {
-      panel.hidden = panel.id !== `detail-panel-${tab}`;
-    });
-
-  }
+  renderDetails(place, visiblePlaces);
 
   // Each tab starts at its beginning and retains its own reading position.
   // Reusing the previous tab's offset can skip a new panel's controls entirely.
@@ -1522,26 +1488,7 @@ function setDetailTab(
   requestAnimationFrame(syncDetailScrollState);
 
   requestUrlSync("replace");
-  if (restoreFocus) focusRenderedDetailTab(tab);
-  return changedTab;
-}
-
-function handleDetailTabKeydown(event, place, visiblePlaces) {
-  const tab = event.currentTarget.dataset.detailTab;
-  const activeIndex = detailTabs.indexOf(tab);
-  if (activeIndex === -1) return;
-
-  let nextIndex = null;
-  if (event.key === "ArrowLeft") nextIndex = (activeIndex - 1 + detailTabs.length) % detailTabs.length;
-  if (event.key === "ArrowRight") nextIndex = (activeIndex + 1) % detailTabs.length;
-  if (event.key === "Home") nextIndex = 0;
-  if (event.key === "End") nextIndex = detailTabs.length - 1;
-  if (nextIndex === null) return;
-
-  event.preventDefault();
-  const nextTab = detailTabs[nextIndex];
-  if (nextTab === tab) return;
-  setDetailTab(nextTab, place, visiblePlaces, { restoreFocus: true });
+  return true;
 }
 
 function fitDefaultView(animated = false) {
@@ -1630,8 +1577,7 @@ function centerPlaceFromDetails(placeId) {
 
 function selectPlaceFromDetailNav(placeId) {
   selectPlace(placeId, { focusMap: true, preserveTab: true });
-  const focusTarget = document.getElementById("detailPlaceTitle") || mobilePlaceSummary;
-  focusTarget.focus({ preventScroll: true });
+  mapFallback.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
 }
 
 function selectPlace(id, { focusMap = false, revealSheet = false, preserveTab = false } = {}) {
@@ -1676,6 +1622,7 @@ function selectPlaceFromList(id) {
   closeDrawers();
   selectPlace(id, { focusMap: !sharedPointChoice, revealSheet: true });
   if (isMobileLayout()) {
+    if (mapFallback.classList.contains("is-visible")) setPlaceSheetState("full");
     requestAnimationFrame(() => {
       mobilePlaceSummary.focus({ preventScroll: true });
     });
@@ -1715,6 +1662,7 @@ function syncOverlayInert() {
   const filtersOpen = openDrawer === "filters";
   const placesOpen = openDrawer === "places";
   const placesModalOpen = placesOpen && isMobileLayout();
+  const listCoversIndex = placesOpen && !isMobileLayout() && mapFallback.classList.contains("is-visible");
   const aboutOpen = openDrawer === "about";
   const routeOpen = isMobileLayout() && !routeMenu.hidden;
   const detailsOpen = isMobileLayout() && state.placeSheet === "full" && hasSelectedPlace();
@@ -1731,7 +1679,8 @@ function syncOverlayInert() {
       || (detailsOpen && placeDetailModalSiblings.includes(element))
       || (placesModalOpen && element === placesMapPanel)
       || (placesModalOpen && placesModalSiblings.includes(element))
-      || (placesOpen && element === inspectorPanel)
+      || (listCoversIndex && element === placesMapPanel)
+      || (placesOpen && !listCoversIndex && element === inspectorPanel)
       || (routeOpen && routeModalSiblings.includes(element))
       || (isMobileLayout() && !hasSelectedPlace() && element === inspectorPanel)
     );
@@ -1774,8 +1723,11 @@ function focusOpenedDrawer(name, panel, preferredTarget) {
 }
 
 function setDrawer(name, open) {
-  if (open && isMobileLayout() && state.placeSheet === "full") {
-    setPlaceSheetState("peek", { updateMapPadding: false });
+  const fromReader = open && isMobileLayout() && state.placeSheet === "full";
+  if (fromReader) {
+    // Replace the visible sheet in the current overlay history entry. The
+    // reader's launch button will be hidden after the drawer is dismissed.
+    runWithOverlayHistoryPaused(() => setPlaceSheetState("peek", { updateMapPadding: false }));
   }
   if (open && !routeMenu.hidden) {
     runWithOverlayHistoryPaused(() => closeRouteMenu());
@@ -1797,6 +1749,7 @@ function setDrawer(name, open) {
   const placesOpen = openDrawer === "places";
   const aboutOpen = openDrawer === "about";
   const hasOpenPanel = filtersOpen || placesOpen || aboutOpen;
+  if (filtersOpen) renderFilterOptions();
 
   if (hasOpenPanel && !wasOpen) {
     const activeElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -1806,7 +1759,7 @@ function setDrawer(name, open) {
       && !filterPanel.contains(activeElement)
       && !placesPanel.contains(activeElement)
       && !aboutPanel.contains(activeElement);
-    drawerReturnFocus = activeElementIsUsable ? activeElement : fallbackFocus;
+    drawerReturnFocus = fromReader ? mobilePlaceSummary : activeElementIsUsable ? activeElement : fallbackFocus;
   }
 
   document.documentElement.classList.toggle("sheet-open", hasOpenPanel);
@@ -1834,8 +1787,8 @@ function setDrawer(name, open) {
       ? placeList.querySelector("[data-place]") || openingFocus : openingFocus);
   }
   if (placesOpen) {
+    renderPlacesPanel(visiblePlacesCache);
     requestAnimationFrame(() => {
-      renderPlacesPanel(visiblePlacesCache);
       revealSelectedPlaceInList({ force: true });
     });
   }
@@ -2206,33 +2159,9 @@ function renderRoutePicker() {
   const closeHadFocus = document.activeElement.id === "routeMenuClose";
   const previousScroll = routeMenu.querySelector(".route-menu-options")?.scrollTop || 0;
   const selected = getCurrentRouteOption();
-  routePickerText.textContent = "Journeys";
   routePickerButton.setAttribute("aria-label", selected.id ? `Journeys: ${selected.title} selected; choose a journey` : "Journeys: explore journey guides");
   routePickerButton.title = selected.id ? selected.title : "Explore journey guides";
-  const optionsMarkup = getRouteOptions().map((option) => {
-    const isSelected = option.id === (state.route || "");
-    return `
-      <button
-        class="route-option${isSelected ? " is-selected" : ""}"
-        type="button"
-        role="option"
-        aria-selected="${isSelected}"
-        data-route-option="${escapeHtml(option.id)}"
-        tabindex="${isSelected ? "0" : "-1"}"
-      >
-        <span class="route-option-title">${escapeHtml(option.title)}</span>
-        <span class="route-option-subtitle">${escapeHtml(option.subtitle)}</span>
-      </button>
-    `;
-  }).join("");
-  routeMenu.innerHTML = `
-    <div class="route-menu-head drawer-head">
-      <h2 id="routeMenuTitle">Choose a journey</h2>
-      <button class="icon-button" id="routeMenuClose" type="button" aria-label="Close journey guides">${iconMarkup("close")}</button>
-    </div>
-    <div class="route-menu-options" role="listbox" aria-label="Journey guides">${optionsMarkup}</div>
-  `;
-  document.getElementById("routeMenuClose").addEventListener("click", () => closeRouteMenu(true));
+  updateJourneyMenu({ options: getRouteOptions(), selected: selected.id, close: () => closeRouteMenu(true) });
   if (!routeMenu.hidden) {
     routeMenu.querySelector(".route-menu-options").scrollTop = previousScroll;
     if (closeHadFocus) document.getElementById("routeMenuClose").focus({ preventScroll: true });
@@ -2245,104 +2174,28 @@ function renderRoutePicker() {
   bindRoutePicker();
 }
 
-function renderAfterFilterControlChange(container, dataKey, value) {
-  renderAll();
-  const target = [...container.querySelectorAll(`[data-${dataKey}]`)]
-    .find((button) => button.dataset[dataKey] === value);
-  if (!(target instanceof HTMLElement)) return;
-  target.focus({ preventScroll: true });
-  requestAnimationFrame(() => {
-    if (openDrawer !== "filters") return;
-    target.scrollIntoView({
-      block: "nearest",
-      inline: "nearest",
-      behavior: scrollBehavior()
-    });
-    bindScrollEdgeContainers(filterPanel, { revealActive: true });
-  });
-}
-
-function buildFilterChip(label, active, dataset, className = "toggle-chip", prefix = "") {
-  return `<button class="${className}${active ? " is-active" : ""}" type="button" aria-pressed="${active}" ${dataset}>${prefix}${escapeHtml(label)}</button>`;
-}
-
-function renderStaticControls() {
-  renderRoutePicker();
+function renderFilterOptions() {
   const noun = getActiveRoute() ? "stop" : "place";
   const facets = placeFilterFacets(placesInJourney(allPlaces, getActiveRoute()), state, (place) => !activeSearchQuery || searchMatchesById.has(place.id));
   const books = [...facets.books].sort(([a], [b]) => bookSort(a, b));
   const types = [...facets.types].sort(([a, countA], [b, countB]) => countB - countA || collator.compare(a, b));
 
-  testamentFilters.innerHTML = [
-    buildFilterChip("All", state.testament === "all", 'data-testament="all"'),
-    ...Object.entries(testamentMeta).map(([key, meta]) =>
-      buildFilterChip(meta.label, state.testament === key, `data-testament="${key}"`)
-    )
-  ].join("");
-
-  confidenceFilters.innerHTML = [
-    buildFilterChip("Any confidence", state.confidence === "all", 'data-confidence="all"'),
-    ...confidenceOrder.map((key) => {
-      const meta = confidenceMeta[key];
-      return buildFilterChip(
-        meta.label,
-        state.confidence === key,
-        `data-confidence="${key}"`,
-        "toggle-chip era-chip",
-        `<span class="chip-swatch" style="background:${meta.color};"></span>`
-      );
-    })
-  ].join("");
-
-  bookFilters.innerHTML = `
-    <label class="book-filter-select" for="globalBookFilter">
-      <span class="sr-only">Bible book</span>
-      <select id="globalBookFilter">
-        <option value="all" ${state.book === "all" ? "selected" : ""}>All Bible books</option>
-        ${books.map(([book, count]) => `<option value="${escapeHtml(book)}" ${state.book === book ? "selected" : ""}>${escapeHtml(bookLabelsById.get(book) || book)} (${pluralize(count, noun)})</option>`).join("")}
-      </select>
-    </label>
-  `;
-  document.getElementById("globalBookFilter").addEventListener("change", (event) => {
-    state.book = event.currentTarget.value;
-    renderAll();
-    document.getElementById("globalBookFilter").focus({ preventScroll: true });
-  });
-
-  typeFilters.innerHTML = [
-    `<button class="character-button${state.type === "all" ? " is-active" : ""}" type="button" aria-pressed="${state.type === "all"}" data-type="all">
-      <span class="character-copy"><strong>All types</strong><small>${pluralize(facets.allTypeCount, noun)}</small></span>
-    </button>`,
-    ...types.map(([type, count]) => `
-      <button class="character-button${state.type === type ? " is-active" : ""}" type="button" aria-pressed="${state.type === type}" data-type="${escapeHtml(type)}">
-        <span class="character-copy">
-          <strong>${escapeHtml(typeLabel(type))}</strong>
-          <small>${pluralize(count, noun)}</small>
-        </span>
-      </button>
-    `)
-  ].join("");
-
-  testamentFilters.querySelectorAll("[data-testament]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.testament = button.dataset.testament;
-      renderAfterFilterControlChange(testamentFilters, "testament", state.testament);
-    });
-  });
-
-  confidenceFilters.querySelectorAll("[data-confidence]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.confidence = button.dataset.confidence;
-      renderAfterFilterControlChange(confidenceFilters, "confidence", state.confidence);
-    });
-  });
-
-
-  typeFilters.querySelectorAll("[data-type]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.type = button.dataset.type;
-      renderAfterFilterControlChange(typeFilters, "type", state.type);
-    });
+  updateFilters({
+    selected: { testament: state.testament, confidence: state.confidence, book: state.book, type: state.type },
+    options: {
+      testament: [{ value: "all", label: "All" }, ...Object.entries(testamentMeta).map(([value, { label }]) => ({ value, label }))],
+      confidence: [{ value: "all", label: "Any" }, ...confidenceOrder.map(value => ({ value, ...confidenceMeta[value] }))],
+      book: [{ value: "all", label: "All Bible books" }, ...books.map(([value, n]) => ({
+        value, label: `${bookLabelsById.get(value) || value} (${pluralize(n, noun)})`
+      }))],
+      type: [{ value: "all", label: "All types", hint: pluralize(facets.allTypeCount, noun) },
+        ...types.map(([value, n]) => ({ value, label: typeLabel(value), hint: pluralize(n, noun) }))]
+    },
+    onChange(field, value) {
+      state[field] = value;
+      renderAll();
+      bindScrollEdgeContainers(filterPanel, { revealActive: true });
+    }
   });
 }
 
@@ -2355,22 +2208,13 @@ function renderActiveFilters(visiblePlaces) {
   syncFilterDrawerActions(visiblePlaces);
   syncSearchControls();
 
-  if (!tokens.length) {
-    activeFilters.innerHTML = `
-      <span class="filter-summary-label">${route ? `${pluralize(visiblePlaces.length, "journey stop")}` : `${pluralize(visiblePlaces.length, "mapped place")}`}</span>
-    `;
-    return;
-  }
-
-  const visibleTokens = tokens.slice(0, 3);
-  const remainder = tokens.length - visibleTokens.length;
-  activeFilters.innerHTML = [
-    `<span class="filter-summary-label is-filtered">Filtered</span>`,
-    ...visibleTokens.map((token) => `<span class="tag">${escapeHtml(token)}</span>`),
-    remainder ? `<span class="tag">+${remainder}</span>` : "",
-    `<span class="status-pill">${pluralize(visiblePlaces.length, route ? "stop" : "place")}</span>`,
-    `<button class="filter-reset-pill" type="button" data-clear-active-filters>Reset</button>`
-  ].filter(Boolean).join(" ");
+  const noun = route ? "stop" : "place";
+  const label = tokens.length ? noun : route ? "journey stop" : "mapped place";
+  updateActiveFilters({
+    tokens,
+    summary: pluralize(visiblePlaces.length, label),
+    reset: () => resetSearchAndFilters({ fitMap: true })
+  });
 }
 
 function syncFilterDrawerActions(visiblePlaces) {
@@ -2537,41 +2381,6 @@ function pointRoleCopy(candidate) {
   };
 }
 
-function coordinateSourceMarkup(modern) {
-  const source = modern?.coordinateSource;
-  if (!source) return "No separate coordinate source is listed in the pinned record.";
-  const href = source.recordUrl || source.providerUrl;
-  const provider = source.provider || "Coordinate source";
-  const providerMarkup = href ? externalLinkMarkup(provider, href, "detail-link") : escapeHtml(provider);
-  const record = source.recordId ? ` (${escapeHtml(source.recordId)})` : "";
-  return `${providerMarkup}${record}`;
-}
-
-function evidenceNotesMarkup(modern) {
-  const groups = [
-    ["General-location notes", modern?.accuracyNotes || []],
-    ["Point-selection notes", modern?.precisionNotes || []]
-  ].filter(([, notes]) => notes.length);
-  if (!groups.length) return "";
-
-  return groups.map(([title, notes]) => `
-    <section class="detail-section evidence-notes">
-      <h3>${escapeHtml(title)}</h3>
-      <ul>${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join("")}</ul>
-    </section>
-  `).join("");
-}
-
-function renderReferenceChip(reference) {
-  const readable = typeof reference === "string" ? reference : reference.readable;
-  const passage = typeof reference === "object" && reference.bookLabel && reference.chapter && reference.verse
-    ? `${reference.bookLabel} ${reference.chapter}:${reference.verse}`
-    : readable;
-  const href = `https://www.biblegateway.com/passage/?search=${encodeURIComponent(passage)}&version=ESV`;
-  const key = typeof reference === "object" ? reference.osis || readable : readable;
-  return `<a class="ref-chip" data-reference-key="${escapeHtml(key)}" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="Read in the ESV on Bible Gateway">${escapeHtml(readable)}<span class="sr-only"> — read in the ESV on Bible Gateway, opens in a new tab</span></a>`;
-}
-
 function overviewLocationNote(place) {
   if (place.confidence === "unknown") return "The source does not establish a reliable location.";
   if (place.candidateCount > 1) return `${formatNumber(place.candidateCount)} locations have been proposed. This is the source's highest-scored candidate.`;
@@ -2580,131 +2389,6 @@ function overviewLocationNote(place) {
   if (role === "center") return "This marks the center of an approximate possible area.";
   if (role === "settlement") return "The exact position within this settlement is uncertain.";
   return "The source maps this place to a single location.";
-}
-
-function renderPlaceContext(place) {
-  const context = placeContext[place.id];
-  if (!context) return "";
-  const references = referenceDetailsForPlace(place);
-  const passages = context.references
-    .map((readable) => references.find((reference) => reference.readable === readable))
-    .filter(Boolean);
-  return `<section class="place-context" aria-labelledby="placeContextTitle">
-    <h3 id="placeContextTitle">Biblical context</h3>
-    <p>${escapeHtml(context.summary)}</p>
-    <div class="reference-line">${passages.map(renderReferenceChip).join("")}</div>
-  </section>`;
-}
-
-function renderTopBooks(place, limit = 5) {
-  const books = referenceBookCounts(place).slice(0, limit);
-  if (!books.length) {
-    return `<div class="empty-inline">No book distribution is available for this record.</div>`;
-  }
-
-  const max = Math.max(...books.map((book) => book.count), 1);
-  return `
-    <div class="book-bars">
-      ${books.map((book) => {
-        const width = Math.max(9, Math.round((book.count / max) * 100));
-        return `
-          <button class="book-bar book-link" type="button" style="--bar-width:${width}%;" data-overview-book="${escapeHtml(book.bookId)}" aria-label="${escapeHtml(book.bookLabel || book.bookId)} ${pluralize(book.count, "reference")}: show passages">
-            <span>${escapeHtml(book.bookLabel || book.bookId)}</span>
-            <strong>${formatNumber(book.count)}</strong>
-          </button>
-        `;
-      }).join("")}
-    </div>
-  `;
-}
-
-function renderReferenceBookFilter(place) {
-  const books = referenceBookCounts(place).sort((a, b) => bookSort(a.bookId, b.bookId));
-  if (!books.length) return "";
-  return `
-    <label class="reference-book-select" for="referenceBookSelect">
-      <span>Bible book</span>
-      <select id="referenceBookSelect">
-        <option value="all" ${state.referenceBook === "all" ? "selected" : ""}>All books (${formatNumber(referenceDetailsForPlace(place).length)})</option>
-        ${books.map((book) => `<option value="${escapeHtml(book.bookId)}" ${state.referenceBook === book.bookId ? "selected" : ""}>${escapeHtml(book.bookLabel || book.bookId)} (${formatNumber(book.count)})</option>`).join("")}
-      </select>
-    </label>
-  `;
-}
-
-function renderReferencePreview(place) {
-  const references = referenceDetailsForPlace(place);
-  const summary = referenceSummaryForPlace(place);
-  if (!summary.total) return `<span class="empty-inline">No Bible verse references in this imported record.</span>`;
-
-  if (summary.total <= 12) {
-    return `<div class="reference-line detail-reference-list">${references.map(renderReferenceChip).join("")}</div>`;
-  }
-
-  if (summary.total > 60) {
-    return `
-      <div class="reference-preview">
-        <div class="reference-callout">
-          <div>
-            <strong>${bibleVerseReferenceLabel(summary.total)} across ${pluralize(summary.bookCount, "book")}</strong>
-            <span>Open the Bible verse references grouped by Testament, book, and chapter.</span>
-          </div>
-          <button class="ghost-button" type="button" data-detail-tab="references" aria-controls="detail-panel-references">
-            View verse references
-          </button>
-        </div>
-      </div>
-    `;
-  }
-
-  const previewLimit = 18;
-  const preview = references.slice(0, previewLimit).map(renderReferenceChip).join("");
-  const hidden = summary.total - previewLimit;
-
-  return `
-    <div class="reference-preview">
-      <div class="reference-line detail-reference-list">
-        ${preview}
-        <span class="ref-more">+${formatNumber(hidden)} more</span>
-      </div>
-      <div class="reference-callout">
-        <div>
-          <strong>${bibleVerseReferenceLabel(summary.total)} across ${pluralize(summary.bookCount, "book")}</strong>
-          <span>Explore the full list grouped by Testament, book, and chapter.</span>
-        </div>
-        <button class="ghost-button" type="button" data-detail-tab="references" aria-controls="detail-panel-references">
-          View all ${formatNumber(summary.total)} verse references
-        </button>
-      </div>
-    </div>
-  `;
-}
-
-function renderDetailTabs(activeTab) {
-  const labels = {
-    overview: "Overview",
-    references: "References",
-    evidence: "Location"
-  };
-
-  return `
-    <div class="detail-tabs" role="tablist" aria-label="Place details">
-      ${detailTabs.map((tab) => `
-        <button
-          class="detail-tab${activeTab === tab ? " is-active" : ""}"
-          id="detail-tab-${tab}"
-          type="button"
-          role="tab"
-          aria-selected="${activeTab === tab}"
-          aria-controls="detail-panel-${tab}"
-          data-detail-tab="${tab}"
-          tabindex="${activeTab === tab ? "0" : "-1"}"
-        >
-          ${escapeHtml(labels[tab])}
-        </button>
-      `).join("")}
-    </div>
-  `;
 }
 
 function groupReferenceResults(references) {
@@ -2750,523 +2434,147 @@ function groupReferenceResults(references) {
     });
 }
 
-function renderReferenceResultContent(place) {
+function referenceResults(references) {
   const search = state.referenceSearch.trim().toLowerCase();
-  const allReferences = referenceDetailsForPlace(place).slice().sort((a, b) => a.sort - b.sort);
-  if (!allReferences.length) {
-    return `<div class="empty-state">OpenBible supplies no verse references for this related historical record. See Location for its mapped point and source.</div>`;
-  }
-  const scopedReferences = state.referenceBook === "all"
-    ? allReferences
-    : allReferences.filter((reference) => reference.bookId === state.referenceBook);
-  const filtered = scopedReferences.filter((reference) => referenceMatchesSearch(reference, search));
-  const visible = filtered.slice(0, state.referenceLimit);
-  const hidden = filtered.length - visible.length;
-  const activeBook = referenceBookCounts(place).find((book) => book.bookId === state.referenceBook);
-  const scopeLabel = activeBook ? `${activeBook.bookLabel || activeBook.bookId} references` : "Bible verse references";
-
-  if (!filtered.length) {
-    return `
-      <p class="reference-result-count">No Bible verse references match this search.</p>
-      <div class="empty-state">Try another book filter, chapter, or verse reference such as “Genesis 12”.</div>
-    `;
-  }
-
-  const groups = groupReferenceResults(visible);
-  const multipleTestaments = new Set(filtered.map((reference) => reference.testament)).size > 1;
-  return `
-    <p class="reference-result-count" ${search || activeBook || hidden ? "" : "hidden"}>
-      Showing ${formatNumber(visible.length)} of ${formatNumber(filtered.length)} ${escapeHtml(scopeLabel)}.
-    </p>
-    ${groups.map((testamentGroup) => `
-      <section class="reference-testament-group">
-        <h3 ${multipleTestaments ? "" : 'class="sr-only"'}>
-          ${escapeHtml(testamentMeta[testamentGroup.testament]?.label || "Other verse references")}
-          <span>${formatNumber(testamentGroup.count)}${hidden ? " shown" : ""}</span>
-        </h3>
-        ${testamentGroup.books.map((book, bookIndex) => `
-          <details class="reference-book" data-reference-book-group="${escapeHtml(book.bookId)}" ${search || bookIndex < 2 ? "open" : ""}>
-            <summary>
-              <span>${escapeHtml(book.bookLabel || book.bookId)}</span>
-              <strong>${pluralize(book.count, "verse")}${hidden ? " shown" : ""}</strong>
-              ${iconMarkup("chevron", "disclosure-icon")}
-            </summary>
-            <div class="reference-chapter-stack">
-              ${[...book.chapters.values()].map((chapter) => `
-                <div class="reference-chapter">
-                  <span class="reference-chapter-label">
-                    ${Number.isInteger(chapter.chapter) ? `${escapeHtml(book.bookLabel || book.bookId)} ${chapter.chapter}` : "Other verse references"}
-                  </span>
-                  <div class="reference-chip-grid">
-                    ${chapter.references.map(renderReferenceChip).join("")}
-                  </div>
-                </div>
-              `).join("")}
-            </div>
-          </details>
-        `).join("")}
-      </section>
-    `).join("")}
-    ${hidden > 0 ? `
-      <div class="reference-load-row" aria-live="polite">
-        <span>${formatNumber(hidden)} more references remain in this view.</span>
-        <button class="ghost-button reference-more-button" id="referenceShowMoreButton" type="button" aria-controls="referenceResults">
-          Load next ${formatNumber(Math.min(REFERENCE_PAGE_SIZE, hidden))}
-        </button>
-      </div>
-    ` : ""}
-  `;
+  const matches = references
+    .filter(ref => (state.referenceBook === "all" || ref.bookId === state.referenceBook) && referenceMatchesSearch(ref, search))
+    .sort((a, b) => a.sort - b.sort);
+  const visible = matches.slice(0, state.referenceLimit);
+  return {
+    filtered: matches.length,
+    shown: visible.length,
+    next: Math.min(REFERENCE_PAGE_SIZE, matches.length - visible.length),
+    multiple: new Set(matches.map(ref => ref.testament)).size > 1,
+    groups: groupReferenceResults(visible).map(group => ({
+      ...group, label: testamentMeta[group.testament]?.label || "Other verse references"
+    }))
+  };
 }
 
-function renderReferenceResults(place, { focusNewReferences = false, previousScrollTop = null } = {}) {
-  const results = document.getElementById("referenceResults");
-  if (!results) return;
-  const previousReferences = focusNewReferences
-    ? new Set([...results.querySelectorAll("[data-reference-key]")].map((link) => link.dataset.referenceKey))
-    : null;
-  const bookStates = focusNewReferences
-    ? new Map([...results.querySelectorAll("[data-reference-book-group]")].map((book) => [book.dataset.referenceBookGroup, book.open]))
-    : null;
-  results.innerHTML = renderReferenceResultContent(place);
-  if (bookStates) {
-    results.querySelectorAll("[data-reference-book-group]").forEach((book) => {
-      if (bookStates.has(book.dataset.referenceBookGroup)) book.open = bookStates.get(book.dataset.referenceBookGroup);
-    });
-  }
-  const resultStatus = document.getElementById("referenceResultsStatus");
-  if (resultStatus) resultStatus.textContent = results.querySelector(".reference-result-count")?.textContent.trim() || "No verse references are supplied for this record.";
+function locationEvidence(place) {
+  const best = place.bestIdentification;
+  const modern = best?.modern;
+  const source = modern?.coordinateSource;
+  const modernName = modern?.name || best?.name || "No named modern identification";
+  const description = best?.description || modernName;
+  return {
+    modernName, description, coordinates: coordinateText(place), role: pointRoleCopy(best),
+    confidence: confidenceLabel(place.confidence), level: place.confidence, note: overviewLocationNote(place),
+    chain: best?.identification?.description || description,
+    score: best?.identification?.score, coordinateSource: source,
+    precision: modern?.precision?.description || "No precision description is listed.",
+    estimate: modern?.precision?.meters ? distanceText(modern.precision.meters) : null,
+    notes: [
+      { title: "General-location notes", items: modern?.accuracyNotes || [] },
+      { title: "Point-selection notes", items: modern?.precisionNotes || [] }
+    ],
+    alternatives: place.alternatives.map(item => ({
+      name: item.name || item.description || "Other possible location",
+      confidence: confidenceLabel(item.confidence), score: item.locationScore
+    })),
+    candidates: place.candidateCount, sourceScore: openBibleScoreLine(place),
+    votes: openBibleScoringVotesLine(place), catalogue: openBibleSourceCatalogueLine(place),
+    license: sourceMeta.license, source: place.links.openBible, modern: modern?.url, wikidata: place.links.wikidata
+  };
+}
 
-  const showMore = document.getElementById("referenceShowMoreButton");
-  if (showMore) {
-    showMore.addEventListener("click", () => {
-      const scrollTopBeforeLoad = detailCard.scrollTop;
+function readerReferences(place, visiblePlaces, references) {
+  const summary = referenceSummaryForPlace(place);
+  const books = referenceBookCounts(place);
+  function refresh() {
+    renderDetails(place, visiblePlaces);
+    requestUrlSync("replace");
+  }
+  return {
+    total: summary.total, old: summary.oldTestamentCount || 0, recent: summary.newTestamentCount || 0,
+    books, ordered: [...books].sort((a, b) => bookSort(a.bookId, b.bookId)),
+    book: state.referenceBook, search: state.referenceSearch,
+    results: state.detailTab === "references" ? referenceResults(references) : undefined,
+    setFilter(field, value) {
+      state[field] = value;
+      state.referenceLimit = REFERENCE_PAGE_SIZE;
+      refresh();
+    },
+    showMore() {
       state.referenceLimit += REFERENCE_PAGE_SIZE;
-      renderReferenceResults(place, {
-        focusNewReferences: true,
-        previousScrollTop: scrollTopBeforeLoad
-      });
-      requestUrlSync("replace");
-    });
-  }
-  bindScrollEdgeContainers(detailCard, { revealActive: true });
-  if (Number.isFinite(previousScrollTop)) {
-    requestAnimationFrame(() => {
-      const maxScroll = Math.max(0, detailCard.scrollHeight - detailCard.clientHeight);
-      detailCard.scrollTop = clamp(previousScrollTop, 0, maxScroll);
-      syncDetailScrollState();
-    });
-  }
-  if (focusNewReferences) {
-    const nextReference = [...results.querySelectorAll("[data-reference-key]")].find((link) => !previousReferences.has(link.dataset.referenceKey));
-    const book = nextReference?.closest("details");
-    if (book) book.open = true;
-    requestAnimationFrame(() => {
-      nextReference?.focus({ preventScroll: true });
-      nextReference?.scrollIntoView({ block: "nearest", behavior: "auto" });
-    });
-  }
-  requestAnimationFrame(syncDetailScrollState);
+      refresh();
+    },
+    selectBook(book) {
+      state.referenceBook = book;
+      state.referenceLimit = REFERENCE_PAGE_SIZE;
+      state.referenceSearch = "";
+      if (!setDetailTab("references", place, visiblePlaces)) refresh();
+      detailCard.scrollTop = 0;
+    }
+  };
 }
 
-function selectReferenceBook(book, place, visiblePlaces) {
-  const previousScrollTop = detailCard.scrollTop;
-  state.referenceBook = book || "all";
-  state.referenceLimit = REFERENCE_PAGE_SIZE;
-  renderDetails(place, visiblePlaces);
-  requestUrlSync("replace");
-
-  requestAnimationFrame(() => {
-    document.getElementById("referenceBookSelect")?.focus({ preventScroll: true });
-
-    const maxScroll = Math.max(0, detailCard.scrollHeight - detailCard.clientHeight);
-    detailCard.scrollTop = clamp(previousScrollTop, 0, maxScroll);
-    syncDetailScrollState();
-  });
+function readerPlace(place) {
+  return place && { id: place.id, name: displayPlaceName(place) };
 }
 
 function renderDetails(place, visiblePlaces) {
   const shouldResetScroll = ensureDetailState(place);
   detailCard.dataset.tab = state.detailTab;
   const route = getActiveRoute();
-
   if (!place) {
-    const hasVisiblePlaces = visiblePlaces.length > 0;
-    const featuredIds = [DEFAULT_SELECTED_PLACE_ID, "a112427", "a5feb15", "ae41ab4"];
-    const featured = featuredIds.map((id) => visiblePlaces.find((item) => item.id === id)).filter(Boolean);
-    const starters = (route ? visiblePlaces : featured.length ? featured : visiblePlaces).slice(0, 4);
-    detailCard.innerHTML = `
-      <p class="section-label">Your field guide</p>
-      <h2 class="detail-title">${hasVisiblePlaces ? route ? "Choose a stop" : "Explore a place" : route ? "No matching stops" : "No matching places"}</h2>
-      <div class="empty-state">
-        ${hasVisiblePlaces
-          ? route ? "Select a numbered stop on the map, or choose one from the stop list." : "Search a name or Bible reference, choose a journey, or select a place on the map."
-          : route ? "Try another search or reset the filters to see this journey's stops." : "Try a different search, or reset the filters to explore all places."}
-      </div>
-      ${hasVisiblePlaces ? `<div class="start-places">${starters.map((item) => `<button class="journey-link" type="button" data-start-place="${escapeHtml(item.id)}"><span>${escapeHtml(displayPlaceName(item))}<small>${pluralize(item.verseCount, "verse reference")}</small></span>${iconMarkup("arrow-right")}</button>`).join("")}</div>` : `<button class="ghost-button" id="emptyResetFilters" type="button">Reset search & filters</button>`}
-    `;
-    detailCard.querySelectorAll("[data-start-place]").forEach((button) => button.addEventListener("click", () => selectPlace(button.dataset.startPlace, { focusMap: true, revealSheet: true })));
-    document.getElementById("emptyResetFilters")?.addEventListener("click", () => resetSearchAndFilters({ fitMap: true }));
+    const featured = [DEFAULT_SELECTED_PLACE_ID, "a112427", "a5feb15", "ae41ab4"]
+      .map(id => visiblePlaces.find(item => item.id === id)).filter(Boolean);
+    const starters = (route || !featured.length ? visiblePlaces : featured).slice(0, 4);
+    updatePanel({ empty: {
+      title: starters.length ? route ? "Choose a stop" : "Explore a place" : route ? "No matching stops" : "No matching places",
+      body: starters.length ? route ? "Select a numbered stop or choose one below." : "Search by name or Bible reference, or start with one of these places."
+        : "Try another search or reset the filters.",
+      items: starters.map(item => ({ ...readerPlace(item), count: item.verseCount })),
+      select: id => selectPlace(id, { focusMap: true, revealSheet: true }),
+      reset: () => resetSearchAndFilters({ fitMap: true })
+    } });
     if (shouldResetScroll) resetDetailScroll();
     return;
   }
 
-  const routePosition = route && route.locations.includes(place.id)
-    ? route.locations.indexOf(place.id) + 1
-    : null;
-  const relatedRoutes = storyRoutes.filter((item) => item.locations.includes(place.id));
-  const displayName = displayPlaceName(place);
-  const variantLabel = route ? "" : placeVariantLabel(place);
-  const variantChip = variantLabel ? `<span class="place-variant detail-variant">${escapeHtml(variantLabel)}</span>` : "";
-  const bestCandidate = place.bestIdentification;
-  const modern = bestCandidate?.modern;
-  const modernName = modern?.name || bestCandidate?.name || "No named modern identification";
-  const candidateText = bestCandidate?.description || modernName;
-  const pointRole = pointRoleCopy(bestCandidate);
-  const precision = modern?.precision;
-  const identificationScore = bestCandidate?.identification?.score;
-  const testaments = place.testaments.length === 2
-    ? "Old & New Testament"
-    : place.testaments.map((testament) => testamentMeta[testament]?.label || testament).join(", ") || "Related historical place";
-  const referenceSummary = referenceSummaryForPlace(place);
-  const alternatives = place.alternatives.length
-    ? place.alternatives.map((alternative) => `
-      <li>
-        <strong>${escapeHtml(alternative.name || alternative.description || "Other possible location")}</strong>
-        <span>${escapeHtml(confidenceLabel(alternative.confidence))} location confidence</span>
-      </li>
-    `).join("")
-    : "";
-  const wikidataLink = place.links.wikidata
-    ? externalLinkMarkup(`Wikidata ${place.links.wikidata.id}`, place.links.wikidata.url, "detail-link")
-    : "";
-  const openBibleModernLink = modern?.url
-    ? externalLinkMarkup("OpenBible modern location", modern.url, "detail-link")
-    : "";
-  const activeTab = detailTabs.includes(state.detailTab) ? state.detailTab : "overview";
   normalizeReferenceBook(place);
-  const oldTestamentCount = referenceSummary.oldTestamentCount || 0;
-  const newTestamentCount = referenceSummary.newTestamentCount || 0;
-  const openBibleScore = openBibleScoreLine(place);
-  const openBibleSourceCatalogue = openBibleSourceCatalogueLine(place);
-  const openBibleScoringVotes = openBibleScoringVotesLine(place);
-  const visibleIds = new Set(visiblePlaces.map((item) => item.id));
-  const visibleRouteCount = route?.locations.filter((id) => visibleIds.has(id)).length || 0;
-  const navigationPlaces = routePosition
-    ? route.locations.map(placeById).filter((item) => item && visibleIds.has(item.id))
-    : visiblePlaces;
-  const currentIndex = navigationPlaces.findIndex((item) => item.id === place.id);
-  const canNavigateVisible = currentIndex >= 0 && navigationPlaces.length > 1;
-  const previousPlace = canNavigateVisible && currentIndex > 0 ? navigationPlaces[currentIndex - 1] : null;
-  const nextPlace = canNavigateVisible && currentIndex < navigationPlaces.length - 1 ? navigationPlaces[currentIndex + 1] : null;
-  const navigationLabel = routePosition ? "journey stops" : "visible places";
-  const positionLabel = routePosition
-    ? visibleRouteCount < route.locations.length ? "visible stops" : "journey stops"
-    : "visible";
-  const positionText = currentIndex >= 0
-    ? `${formatNumber(currentIndex + 1)} of ${formatNumber(navigationPlaces.length)} ${positionLabel}`
-    : `${formatNumber(visiblePlaces.length)} visible`;
-  const centerMapAction = `<button class="ghost-button" id="detailFocusButton" type="button" aria-label="Show on map: ${escapeHtml(accessiblePlaceName(place))}">${iconMarkup("fit")} Show on map</button>`;
-  const detailActionsMarkup = `
-    <div class="detail-actions">
-      ${centerMapAction}
-      ${externalLinkMarkup("Source record", place.links.openBible, "ghost-button detail-action-link")}
-    </div>
-  `;
-  const visiblePlaceNavMarkup = `
-    <nav class="visible-place-nav" aria-label="Browse ${navigationLabel}">
-      <button
-        class="visible-nav-button"
-        id="detailPreviousButton"
-        type="button"
-        aria-label="Previous ${routePosition ? "journey stop" : "visible place"}"
-        ${previousPlace ? `title="${escapeHtml(displayPlaceName(previousPlace))}"` : ""}
-        ${previousPlace ? "" : "disabled"}
-      >
-        ${iconMarkup("arrow-left", "nav-arrow")}
-        <strong>Previous</strong>
-      </button>
-      <span class="visible-place-position">${escapeHtml(positionText)}</span>
-      <button
-        class="visible-nav-button"
-        id="detailNextButton"
-        type="button"
-        aria-label="Next ${routePosition ? "journey stop" : "visible place"}"
-        ${nextPlace ? `title="${escapeHtml(displayPlaceName(nextPlace))}"` : ""}
-        ${nextPlace ? "" : "disabled"}
-      >
-        <strong>Next</strong>
-        ${iconMarkup("arrow-right", "nav-arrow")}
-      </button>
-    </nav>
-  `;
-
-  const journeyGuideMarkup = route ? `
-    <section class="journey-reader" aria-label="Journey navigation">
-      <div class="journey-itinerary">
-        <button class="journey-guide-toggle" id="journeyGuideToggle" type="button" aria-expanded="${state.journeyGuideOpen}" aria-controls="journeyGuideContent"><span><small>Journey guide</small><strong>${escapeHtml(route.title)}</strong></span>${iconMarkup("chevron", "disclosure-icon")}</button>
-        <div id="journeyGuideContent" ${state.journeyGuideOpen ? "" : "hidden"}>
-        <p class="journey-description">${escapeHtml(route.description)}</p>
-        <p class="journey-map-note">The map connects selected places schematically; it does not trace an exact historical path.</p>
-        <ol class="journey-stops">${route.locations.map((id, index) => {
-          const stop = placeById(id);
-          return stop ? `<li><button class="journey-stop" type="button" data-journey-place="${escapeHtml(id)}" aria-current="${id === place.id}" ${visibleIds.has(id) ? "" : 'disabled title="Hidden by the current search or filters"'}><span>${index + 1}</span><span class="journey-stop-name">${escapeHtml(displayPlaceName(stop))}${visibleIds.has(id) ? "" : "<small>Hidden by filters</small>"}</span></button></li>` : "";
-        }).join("")}</ol>
-        <button class="text-action" id="detailLeaveJourney" type="button">${iconMarkup("arrow-left")} Back to atlas</button>
-        </div>
-      </div>
-      ${visiblePlaceNavMarkup}
-    </section>
-  ` : "";
-
-  detailCard.innerHTML = `
-    <div class="place-identity">
-      <div class="place-eyebrow">${routePosition ? `<span class="place-journey-step">Stop ${routePosition}</span><span class="eyebrow-separator" aria-hidden="true"></span>` : ""}<span>${escapeHtml(placeTypeLabel(place))}</span><span class="eyebrow-separator" aria-hidden="true"></span><span>${escapeHtml(testaments)}</span></div>
-      <div class="detail-head">
-        <h2 class="detail-title" id="detailPlaceTitle" tabindex="-1">${escapeHtml(displayName)}</h2>
-        ${variantChip}
-      </div>
-    </div>
-    ${referenceSummary.total ? `<div class="place-numbers" role="group" aria-label="Scripture at a glance">
-      <button class="place-number" type="button" data-detail-tab="references" aria-controls="detail-panel-references"><strong>${formatNumber(referenceSummary.total)}</strong><span>verse ${referenceSummary.total === 1 ? "reference" : "references"}</span></button>
-      <button class="place-number" type="button" data-detail-tab="references" aria-controls="detail-panel-references"><strong>${formatNumber(referenceSummary.bookCount)}</strong><span>Bible ${referenceSummary.bookCount === 1 ? "book" : "books"}</span></button>
-    </div>` : `<p class="detail-summary">A related historical place in the source dataset. No verse references are supplied for this record.</p>`}
-    ${renderDetailTabs(activeTab)}
-    ${journeyGuideMarkup}
-    <section
-      class="detail-tab-panel"
-      id="detail-panel-overview"
-      role="tabpanel"
-      aria-labelledby="detail-tab-overview"
-      ${activeTab === "overview" ? "" : "hidden"}
-    >
-      ${renderPlaceContext(place)}
-      <section class="location-card" aria-label="Mapped location">
-        <p class="location-card-label">On the map</p>
-        <h3>${escapeHtml(modernName)}</h3>
-        <span class="confidence-pill confidence-${escapeHtml(place.confidence)}">${escapeHtml(confidenceMeta[place.confidence]?.label || "Unknown")} location confidence</span>
-        <p class="detail-note">${escapeHtml(overviewLocationNote(place))}</p>
-        <button class="text-action" type="button" data-detail-tab="evidence" aria-controls="detail-panel-evidence">Explore the identification ${iconMarkup("arrow-right")}</button>
-      </section>
-      ${referenceSummary.total ? `<section class="detail-section">
-        <div class="section-heading-row"><h3>In Scripture</h3><small>Most references</small></div>
-        ${renderTopBooks(place, 5)}
-        ${referenceSummary.total ? `
-          <button class="ghost-button compact-action" type="button" data-detail-tab="references" aria-controls="detail-panel-references">
-            Browse all references ${iconMarkup("arrow-right")}
-          </button>
-        ` : ""}
-      </section>` : ""}
-      ${referenceSummary.total > 0 && referenceSummary.total <= 12 ? `<section class="detail-section">
-        <h3>Bible verse references</h3>
-        ${renderReferencePreview(place)}
-      </section>` : ""}
-      ${relatedRoutes.length && !route ? `
-        <section class="detail-section">
-          <div class="section-heading-row"><h3>Journeys through here</h3></div>
-          ${relatedRoutes.map((item) => `<button class="journey-link" type="button" data-journey="${escapeHtml(item.id)}">${escapeHtml(item.title)} ${iconMarkup("arrow-right")}</button>`).join("")}
-        </section>
-      ` : ""}
-    </section>
-    <section
-      class="detail-tab-panel"
-      id="detail-panel-references"
-      role="tabpanel"
-      aria-labelledby="detail-tab-references"
-      ${activeTab === "references" ? "" : "hidden"}
-    >
-      <div class="reference-dashboard" ${referenceSummary.total ? "" : "hidden"}>
-        <div class="reference-summary-strip" role="group" aria-label="References by testament">
-          <span><strong>${formatNumber(oldTestamentCount)}</strong><small>Old Testament</small></span>
-          <span><strong>${formatNumber(newTestamentCount)}</strong><small>New Testament</small></span>
-        </div>
-        <div class="reference-controls">
-        ${renderReferenceBookFilter(place)}
-        <label class="reference-search" for="referenceSearchInput">
-          <span>Find a passage</span>
-          <input
-            id="referenceSearchInput"
-            type="search"
-            value="${escapeHtml(state.referenceSearch)}"
-            placeholder="e.g. Genesis 12:1"
-            enterkeyhint="search"
-            autocomplete="off"
-            autocapitalize="none"
-            spellcheck="false"
-          >
-        </label>
-        </div>
-        <p class="detail-note reference-help">Open a reference to read the passage in the ESV on Bible Gateway.</p>
-      </div>
-      <section class="detail-section reference-results-section">
-        <h3 class="sr-only">Verse references</h3>
-        <p class="sr-only" id="referenceResultsStatus" role="status" aria-live="polite" aria-atomic="true"></p>
-        <div class="reference-results" id="referenceResults">${renderReferenceResultContent(place)}</div>
-      </section>
-      <details class="detail-section reference-book-distribution" ${referenceSummary.total ? "" : "hidden"}>
-        <summary>
-          <span>References by book</span>
-          <strong>${pluralize(referenceSummary.bookCount, "book")}</strong>
-          ${iconMarkup("chevron", "disclosure-icon")}
-        </summary>
-        ${renderTopBooks(place, 80)}
-      </details>
-    </section>
-    <section
-      class="detail-tab-panel"
-      id="detail-panel-evidence"
-      role="tabpanel"
-      aria-labelledby="detail-tab-evidence"
-      ${activeTab === "evidence" ? "" : "hidden"}
-    >
-      <section class="location-card identification-card" aria-label="Mapped identification">
-        <p class="location-card-label">Modern identification</p>
-        <h3>${escapeHtml(modernName)}</h3>
-        <span class="confidence-pill confidence-${escapeHtml(place.confidence)}">${escapeHtml(confidenceMeta[place.confidence]?.label || "Unknown")} location confidence</span>
-        <p class="detail-note">${escapeHtml(overviewLocationNote(place))}</p>
-        <dl class="location-facts">
-          <div><dt>Map point</dt><dd>${escapeHtml(pointRole.title)}</dd></div>
-          <div><dt>Coordinates</dt><dd>${escapeHtml(coordinateText(place))}</dd></div>
-        </dl>
-      </section>
-      ${alternatives ? `<section class="detail-section">
-        <div class="section-heading-row"><h3>Other proposals</h3><small>${pluralize(place.candidateCount, "candidate")} in source</small></div>
-        <ul class="alternative-list">${alternatives}</ul>
-        ${place.candidateCount > place.alternatives.length + 1
-          ? `<p class="detail-note">Showing ${formatNumber(place.alternatives.length)} of ${pluralize(place.candidateCount - 1, "other candidate")}. The source record has the full list.</p>`
-          : ""}
-      </section>` : ""}
-      <details class="detail-section source-disclosure">
-        <summary><span>How this location was chosen</span>${iconMarkup("chevron", "disclosure-icon")}</summary>
-        <p class="detail-note">${escapeHtml(candidateText)}</p>
-        <dl class="evidence-list">
-          <div>
-            <dt>Identification chain</dt>
-            <dd>
-              ${escapeHtml(bestCandidate?.identification?.description || candidateText)}
-              ${Number.isFinite(identificationScore) ? `<small>Identification score ${formatNumber(identificationScore)}</small>` : ""}
-            </dd>
-          </div>
-          <div>
-            <dt>Map point role</dt>
-            <dd>${escapeHtml(pointRole.title)}<small>${escapeHtml(pointRole.detail)}</small></dd>
-          </div>
-          <div>
-            <dt>Coordinate precision</dt>
-            <dd>
-              ${escapeHtml(precision?.description || "No precision description is listed.")}
-              <small>
-                ${precision?.meters ? `OpenBible estimate: ${escapeHtml(distanceText(precision.meters))}. ` : ""}
-                This describes the modern reference coordinate, not certainty that the biblical place belongs here.
-              </small>
-            </dd>
-          </div>
-          <div>
-            <dt>Coordinate source</dt>
-            <dd>${coordinateSourceMarkup(modern)}</dd>
-          </div>
-        </dl>
-        ${evidenceNotesMarkup(modern)}
-      </details>
-      <details class="detail-section source-disclosure">
-        <summary><span>Confidence & source scoring</span>${iconMarkup("chevron", "disclosure-icon")}</summary>
-        <p class="source-score"><strong>${escapeHtml(openBibleScore)}</strong><span>Mapped-location score in OpenBible</span></p>
-        <p class="detail-note">
-          The mapped-location score combines OpenBible's identification confidence with any resolution-path adjustment.
-          ${escapeHtml(openBibleScoringVotes)} Votes can support or oppose a location.
-          ${openBibleSourceCatalogue ? escapeHtml(openBibleSourceCatalogue) : ""}
-          These are OpenBible model details, not Bible Map user votes or Bible verse counts.
-        </p>
-        ${place.alternatives.some((alternative) => Number.isFinite(alternative.locationScore)) ? `<ul class="score-list">${place.alternatives.map((alternative) => `<li><span>${escapeHtml(alternative.name || alternative.description || "Alternative")}</span><strong>${Number.isFinite(alternative.locationScore) ? formatNumber(alternative.locationScore) : "—"}</strong></li>`).join("")}</ul>` : ""}
-      </details>
-      ${relatedRoutes.length ? `
-        <section class="detail-section">
-        <h3>Related journeys</h3>
-          ${relatedRoutes.map((item) => `<button class="journey-link" type="button" data-journey="${escapeHtml(item.id)}">${escapeHtml(item.title)} ${iconMarkup("arrow-right")}</button>`).join("")}
-        </section>
-      ` : ""}
-      <section class="detail-section">
-        <h3>OpenBible and related links</h3>
-        <div class="source-link-row">
-          ${externalLinkMarkup("OpenBible ancient place", place.links.openBible, "detail-link")}
-          ${openBibleModernLink}
-          ${wikidataLink}
-        </div>
-        <p class="detail-source-note">Place data imported from OpenBible.info Bible Geocoding Data, ${escapeHtml(sourceMeta.license)}. Markup has been stripped and the record has been reshaped for this app.</p>
-      </section>
-    </section>
-      <footer class="mobile-detail-footer">
-        ${detailActionsMarkup}
-        ${routePosition ? "" : visiblePlaceNavMarkup}
-      </footer>
-  `;
-
-  if (shouldResetScroll) resetDetailScroll();
-
-  document.getElementById("detailFocusButton")?.addEventListener("click", () => centerPlaceFromDetails(place.id));
-  document.getElementById("journeyGuideToggle")?.addEventListener("click", (event) => {
-    if (state.route === route.id && event.currentTarget.isConnected) {
+  const context = placeContext[place.id];
+  const references = referenceDetailsForPlace(place);
+  const visibleIds = new Set(visiblePlaces.map(item => item.id));
+  const order = route ? route.locations.map(placeById).filter(item => item && visibleIds.has(item.id)) : visiblePlaces;
+  const index = order.findIndex(item => item.id === place.id);
+  const journey = route && {
+    ...route, position: route.locations.indexOf(place.id) + 1, open: state.journeyGuideOpen,
+    stops: route.locations.map(id => ({ ...readerPlace(placeById(id)), visible: visibleIds.has(id) })),
+    toggle() {
       state.journeyGuideOpen = !state.journeyGuideOpen;
-      event.currentTarget.setAttribute("aria-expanded", String(state.journeyGuideOpen));
-      document.getElementById("journeyGuideContent").hidden = !state.journeyGuideOpen;
-      syncDetailScrollState();
-      syncScrollEdgeState(detailCard);
+      renderDetails(place, visiblePlaces);
       requestUrlSync("replace");
+    },
+    leave() {
+      if (isMobileLayout()) setPlaceSheetState("peek", { updateMapPadding: false, animate: false });
+      handleRouteSelection(null);
+      mapStage.focus({ preventScroll: true });
     }
-  });
-  document.getElementById("detailLeaveJourney")?.addEventListener("click", () => {
-    if (isMobileLayout()) setPlaceSheetState("peek", { updateMapPadding: false, animate: false });
-    handleRouteSelection(null);
-    mapStage.focus({ preventScroll: true });
-  });
-  detailCard.querySelectorAll("[data-overview-book]").forEach((button) => {
-    button.addEventListener("click", () => {
-      setDetailTab("references", place, visiblePlaces, { restoreFocus: true });
-      selectReferenceBook(button.dataset.overviewBook, place, visiblePlaces);
-      requestAnimationFrame(() => { detailCard.scrollTop = 0; });
-    });
-  });
-  detailCard.querySelectorAll("[data-journey]").forEach((button) => {
-    button.addEventListener("click", () => handleRouteSelection(button.dataset.journey));
-  });
-  detailCard.querySelectorAll("[data-journey-place]").forEach((button) => {
-    button.addEventListener("click", () => selectPlaceFromDetailNav(button.dataset.journeyPlace));
-  });
-  document.getElementById("detailPreviousButton").addEventListener("click", () => {
-    if (!previousPlace) return;
-    selectPlaceFromDetailNav(previousPlace.id);
-  });
-  document.getElementById("detailNextButton").addEventListener("click", () => {
-    if (!nextPlace) return;
-    selectPlaceFromDetailNav(nextPlace.id);
-  });
-
-  detailCard.querySelectorAll("[data-detail-tab]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const tab = button.dataset.detailTab;
-      setDetailTab(tab, place, visiblePlaces, { restoreFocus: !button.matches("[role='tab']") });
-    });
-    if (button.matches("[role='tab']")) {
-      button.addEventListener("keydown", (event) => handleDetailTabKeydown(event, place, visiblePlaces));
-    }
-  });
-
-  const referenceBookSelect = document.getElementById("referenceBookSelect");
-  referenceBookSelect?.addEventListener("change", () => {
-    state.referenceBook = referenceBookSelect.value;
-    state.referenceLimit = REFERENCE_PAGE_SIZE;
-    renderReferenceResults(place);
-  });
-  const referenceSearchInput = document.getElementById("referenceSearchInput");
-  if (referenceSearchInput) {
-    referenceSearchInput.addEventListener("input", () => {
-      state.referenceSearch = referenceSearchInput.value;
-      state.referenceLimit = REFERENCE_PAGE_SIZE;
-      renderReferenceResults(place);
-      requestUrlSync("replace");
-    });
-  }
-
-  renderReferenceResults(place);
+  };
+  const fallback = !mapLoaded || mapFallback.classList.contains("is-visible");
+  updatePanel({ reader: {
+    place: {
+      ...readerPlace(place), accessible: accessiblePlaceName(place),
+      type: placeTypeLabel(place), variant: route ? "" : placeVariantLabel(place),
+      testaments: place.testaments.length === 2 ? "Old & New Testament"
+        : place.testaments.map(key => testamentMeta[key]?.label || key).join(", ") || "Related historical place"
+    },
+    illustration: place.id === "a15257a",
+    tab: state.detailTab, onTab: tab => setDetailTab(tab, place, visiblePlaces),
+    context: context?.summary,
+    passages: context?.references.map(label => references.find(ref => ref.readable === label)).filter(Boolean) || [],
+    preview: references.length <= 12 ? references : [],
+    references: readerReferences(place, visiblePlaces, references), evidence: locationEvidence(place),
+    journey, related: storyRoutes.filter(item => item.locations.includes(place.id)), onRoute: handleRouteSelection,
+    previous: readerPlace(order[index - 1]), next: index >= 0 ? readerPlace(order[index + 1]) : undefined,
+    position: index >= 0 ? `${formatNumber(index + 1)} of ${formatNumber(order.length)}` : `${formatNumber(order.length)} visible`,
+    onPlace: selectPlaceFromDetailNav,
+    fallback,
+    onMap: fallback ? revealSearchResults : () => centerPlaceFromDetails(place.id)
+  } });
+  if (shouldResetScroll) resetDetailScroll();
   requestAnimationFrame(syncDetailScrollState);
 }
 
@@ -3279,55 +2587,14 @@ function searchReasonsForPlace(place) {
     .filter((reason) => reason.kind !== "name");
 }
 
-function searchReasonMarkup(reason, hiddenReasonCount = 0) {
-  return `
-    <span class="place-match-reason">
-      <span class="place-match-kind">${escapeHtml(reason.label)}</span>
-      <span aria-hidden="true"> · </span>
-      <span class="place-match-value">${escapeHtml(reason.value)}</span>
-      ${reason.detail ? `<span class="place-match-detail"> · ${escapeHtml(reason.detail)}</span>` : ""}
-      ${hiddenReasonCount ? `<span class="place-match-more" aria-hidden="true"> · +${hiddenReasonCount} more ${hiddenReasonCount === 1 ? "match" : "matches"}</span>` : ""}
-    </span>
-  `;
-}
-
-function renderPlaceRow(place, className = "") {
-  const variant = getActiveRoute() ? "" : placeVariantLabel(place);
-  const selected = state.selectedId === place.id;
-  const searchReasons = searchReasonsForPlace(place);
-  const visibleSearchReasons = searchReasons.slice(0, 2);
-  const hiddenSearchReasonCount = searchReasons.length - visibleSearchReasons.length;
-  const journeyStep = (getActiveRoute()?.locations.indexOf(place.id) ?? -1) + 1;
-  const classes = [
-    "place-row",
-    selected ? "is-selected" : "",
-    variant ? "has-variant" : "",
-    searchReasons.length ? "has-search-reason" : "",
-    className
-  ].filter(Boolean).join(" ");
-  return `
-    <button class="${escapeHtml(classes)}" type="button" data-place="${escapeHtml(place.id)}" aria-current="${selected}">
-      ${journeyStep ? `<span class="place-step" aria-label="Stop ${journeyStep}">${journeyStep}</span>` : ""}
-      <div class="place-row-copy">
-        <strong>${escapeHtml(displayPlaceName(place))}</strong>
-        <small>${escapeHtml(placeTypeLabel(place))} · ${escapeHtml(confidenceMeta[place.confidence]?.label || "Unknown")} confidence</small>
-        ${variant ? `<span class="place-variant">${escapeHtml(variant)}</span>` : ""}
-        ${visibleSearchReasons.map((reason, reasonIndex) => searchReasonMarkup(
-          reason,
-          reasonIndex === visibleSearchReasons.length - 1 ? hiddenSearchReasonCount : 0
-        )).join("")}
-      </div>
-      <span class="place-books"><strong>${formatNumber(place.verseCount)}</strong><small>${place.verseCount === 1 ? "reference" : "references"}</small></span>
-    </button>
-  `;
-}
-
-function renderPlaceListItem(place, index, total, className = "") {
-  return `
-    <div class="place-list-item" role="listitem" aria-posinset="${index + 1}" aria-setsize="${total}">
-      ${renderPlaceRow(place, className)}
-    </div>
-  `;
+function placeEntry(place) {
+  const route = getActiveRoute();
+  return {
+    id: place.id, name: displayPlaceName(place), type: placeTypeLabel(place),
+    variant: route ? "" : placeVariantLabel(place), verses: place.verseCount,
+    confidence: confidenceLabel(place.confidence), step: (route?.locations.indexOf(place.id) ?? -1) + 1,
+    reasons: searchReasonsForPlace(place)
+  };
 }
 
 function placesForActiveCoordinateStack(visiblePlaces = visiblePlacesCache) {
@@ -3446,42 +2713,28 @@ function revealSelectedPlaceInList({ force = false } = {}) {
 function renderPlaceList(visiblePlaces) {
   const route = getActiveRoute();
   const noun = route ? "stop" : "place";
-  const focusedPlaceId = placeList.contains(document.activeElement)
-    ? document.activeElement.closest("[data-place]")?.dataset.place
-    : null;
   if (!visiblePlaces.length) {
     observePlaceListMore(null);
     placeListRenderKey = "";
     state.placeListLimit = PLACE_LIST_PAGE_SIZE;
     listCounter.textContent = `0 ${noun}s`;
     const query = activeSearchLabel();
-    const filterSuggestion = hasActivePlaceFilters() ? " You can also reset the current filters." : "";
-    const suggestions = query ? suggestPlaceNames(placesInJourney(allPlaces.filter(matchesPlaceFilters), route), query) : [];
-    const journeyEscape = route ? `<button class="text-action empty-journey-exit" id="emptyJourneyExit" type="button">${query ? "Search the whole atlas" : "Browse the whole atlas"} ${iconMarkup("arrow-right")}</button>` : "";
-    placeList.innerHTML = query
-      ? `
-        <div class="empty-state place-list-empty">
-          <h3>No matches for “${escapeHtml(query)}”</h3>
-          <p>Try a shorter name, a modern location, or a reference such as John 4:5.${filterSuggestion}</p>
-          ${suggestions.length ? `<div class="search-suggestions"><h4>Similar place names</h4>${suggestions.map((name) => `<button class="suggestion-button" type="button" data-search-suggestion="${escapeHtml(name)}" aria-label="${escapeHtml(name)}: search this place name">${iconMarkup("search")}<span>${escapeHtml(name)}</span>${iconMarkup("arrow-right")}</button>`).join("")}</div>` : ""}
-          <button class="ghost-button" id="emptyListReset" type="button">Reset search & filters</button>
-          ${journeyEscape}
-        </div>
-      `
-      : `<div class="empty-state place-list-empty"><h3>No matching ${noun}s</h3><p>Try a different combination of filters.</p><button class="ghost-button" id="emptyListReset" type="button">Reset search & filters</button>${journeyEscape}</div>`;
-    document.getElementById("emptyJourneyExit")?.addEventListener("click", () => {
-      handleRouteSelection(null);
-      requestAnimationFrame(() => (placeList.querySelector("[data-place]") || placesClose).focus({ preventScroll: true }));
-    });
-    document.getElementById("emptyListReset").addEventListener("click", () => {
-      resetSearchAndFilters({ fitMap: true });
-      (placeList.querySelector("[data-place]") || placesClose).focus({ preventScroll: true });
-    });
-    placeList.querySelectorAll("[data-search-suggestion]").forEach((button) => {
-      button.addEventListener("click", () => {
-        placesSearchInput.value = button.dataset.searchSuggestion;
+    const focusResults = () => (placeList.querySelector("[data-place]") || placesClose).focus({ preventScroll: true });
+    updateList({
+      query, journey: Boolean(route),
+      suggestions: query ? suggestPlaceNames(placesInJourney(allPlaces.filter(matchesPlaceFilters), route), query) : [],
+      reset() {
+        resetSearchAndFilters({ fitMap: true });
+        focusResults();
+      },
+      leave() {
+        handleRouteSelection(null);
+        requestAnimationFrame(focusResults);
+      },
+      suggest(name) {
+        placesSearchInput.value = name;
         submitSearch(placesSearchInput);
-      });
+      }
     });
     return;
   }
@@ -3497,50 +2750,19 @@ function renderPlaceList(visiblePlaces) {
   const visibleSlice = visiblePlaces.slice(0, renderedCount);
   const hidden = visiblePlaces.length - renderedCount;
   const selectedIndex = visiblePlaces.findIndex((place) => place.id === state.selectedId);
-  const selectedOutsideSlice = selectedIndex >= renderedCount;
-  const selectedPin = selectedOutsideSlice
-    ? `
-      <div class="place-list-pinned">
-        <p>Selected place</p>
-        <div role="list" aria-label="Selected place">
-          ${renderPlaceListItem(visiblePlaces[selectedIndex], selectedIndex, visiblePlaces.length, "is-pinned")}
-        </div>
-      </div>
-    `
-    : "";
   listCounter.textContent = pluralize(visiblePlaces.length, noun);
-  const loadMore = hidden > 0
-    ? `
-      <button class="place-list-more" type="button" id="placeListMore">
-        <span>Showing ${formatNumber(renderedCount)} of ${formatNumber(visiblePlaces.length)}</span>
-        <strong>Show next ${formatNumber(Math.min(PLACE_LIST_PAGE_SIZE, hidden))}</strong>
-      </button>
-    `
-    : `<p class="place-list-end">${activeCoordinateStackKey ? `${pluralize(visiblePlaces.length, noun)} at this map point.` : route ? `${pluralize(visiblePlaces.length, "stop")} in this journey.` : `Showing all ${pluralize(visiblePlaces.length, "place")}.`}</p>`;
-
-  const listLabel = activeCoordinateStackKey
-    ? "Places at this map point"
-    : activeSearchLabel() ? "Search results" : route ? "Journey stops" : "Current places";
-  placeList.innerHTML = `
-    ${selectedPin}
-    <div class="place-list-results" role="list" aria-label="${listLabel}">
-      ${visibleSlice.map((place, index) => renderPlaceListItem(place, index, visiblePlaces.length)).join("")}
-    </div>
-    ${loadMore}
-  `;
-
-  placeList.querySelectorAll("[data-place]").forEach((button) => {
-    button.addEventListener("click", () => {
-      selectPlaceFromList(button.dataset.place);
-    });
+  updateList({
+    label: activeCoordinateStackKey ? "Places at this map point"
+      : activeSearchLabel() ? "Search results" : route ? "Journey stops" : "Current places",
+    pinned: selectedIndex >= renderedCount ? { item: placeEntry(visiblePlaces[selectedIndex]), index: selectedIndex } : undefined,
+    rows: visibleSlice.map(placeEntry), total: visiblePlaces.length, selected: state.selectedId,
+    select: selectPlaceFromList,
+    next: Math.min(PLACE_LIST_PAGE_SIZE, hidden),
+    load: () => extendPlaceList({ restoreFocusToLoadMore: true }),
+    end: activeCoordinateStackKey ? `${listCounter.textContent} at this map point.`
+      : route ? `${listCounter.textContent} in this journey.` : `Showing all ${listCounter.textContent}.`
   });
-  if (focusedPlaceId) {
-    [...placeList.querySelectorAll("[data-place]")].find((button) => button.dataset.place === focusedPlaceId)?.focus({ preventScroll: true });
-  }
-
-  const moreButton = document.getElementById("placeListMore");
-  if (moreButton) moreButton.addEventListener("click", () => extendPlaceList({ restoreFocusToLoadMore: true }));
-  observePlaceListMore(moreButton);
+  observePlaceListMore(document.getElementById("placeListMore"));
 }
 
 function handlePlaceListScroll() {
@@ -3662,90 +2884,7 @@ function renderMobilePlaceSummary(place) {
 }
 
 function renderAbout() {
-  const generated = sourceMeta?.generatedAt
-    ? new Date(sourceMeta.generatedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
-    : "unknown";
-  const snapshot = sourceMeta?.snapshotAt
-    ? new Date(sourceMeta.snapshotAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
-    : "unknown";
-  const counts = sourceMeta?.counts || { ancient: 0, resolved: 0, unresolved: 0 };
-
-  aboutContent.innerHTML = `
-    <section class="about-section">
-      <h3>Place the story</h3>
-      <p>Bible Map is a field atlas for reading Scripture. Explore ${formatNumber(counts.resolved)} ancient places, follow a journey, and find the passages that mention a place.</p>
-      <ol class="about-guide">
-        <li><strong>Find a place</strong><span>Search an ancient or modern name, or a Bible reference such as John 4:5.</span></li>
-        <li><strong>Follow a journey</strong><span>Choose a guide and move through its stops. Connecting lines illustrate the story, rather than a reconstructed travel route.</span></li>
-        <li><strong>Read the passages</strong><span>Open a place's References tab. Verse links open the English Standard Version on Bible Gateway.</span></li>
-      </ol>
-    </section>
-    <section class="about-section">
-      <h3>Reading the map</h3>
-      <p>In the atlas, numbered groups gather nearby places. Small marker colors show location confidence. Select a group to look closer; places at the same coordinate open a chooser.</p>
-      <p>Journeys show their own numbered stops. Groups labeled “stops” keep nearby stops together until you zoom in. Clay highlights your selection. The Location tab explains each identification and its confidence.</p>
-    </section>
-    <section class="about-section">
-      <h3>Place data</h3>
-      <p>
-        The atlas uses ${externalLinkMarkup("OpenBible.info Bible Geocoding Data", sourceMeta.sourceUrl)}, from a snapshot dated ${escapeHtml(snapshot)}.
-        ${formatNumber(counts.resolved)} places have coordinates; ${formatNumber(counts.unresolved)} additional records could not be mapped.
-      </p>
-      <p>Biblical context notes and journey guides are editorial introductions. Their linked passages offer a starting point for reading the biblical accounts.</p>
-      <details class="source-disclosure">
-        <summary><span>Snapshot details</span>${iconMarkup("chevron", "disclosure-icon")}</summary>
-        <div class="detail-meta-grid">
-          <div class="detail-stat"><span>Source snapshot</span><strong>${escapeHtml(snapshot)}</strong></div>
-          <div class="detail-stat"><span>Atlas import</span><strong>${escapeHtml(generated)}</strong></div>
-          <div class="detail-stat"><span>OpenBible commit</span><strong>${escapeHtml(sourceMeta.commit.slice(0, 12))}</strong></div>
-        </div>
-        <p>The place data is stored with the atlas. It stays consistent between visits until a new snapshot is imported.</p>
-      </details>
-    </section>
-    <section class="about-section">
-      <h3>Map layers</h3>
-      <p>
-        The biblical place data stays the same in every view. Atlas, Relief, and Satellite only change the cartographic surface beneath it.
-      </p>
-      <ul class="map-source-list">
-        <li>
-          <i class="map-view-swatch is-atlas" aria-hidden="true"></i>
-          <strong>Atlas</strong>
-          <p>${externalLinkMarkup("OpenFreeMap", "https://openfreemap.org/")} vector tiles and OpenStreetMap labels.</p>
-        </li>
-        <li>
-          <i class="map-view-swatch is-relief" aria-hidden="true"></i>
-          <strong>Relief</strong>
-          <p>${externalLinkMarkup("Mapterhorn", "https://mapterhorn.com/attribution/")} elevation shading. Global terrain is primarily based on Copernicus GLO-30.</p>
-        </li>
-        <li>
-          <i class="map-view-swatch is-satellite" aria-hidden="true"></i>
-          <strong>Satellite</strong>
-          <p>${externalLinkMarkup("EOxCloudless", "https://cloudless.eox.at/")} 2025 Sentinel-2 composite under ${externalLinkMarkup("CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/")}.</p>
-        </li>
-      </ul>
-      <p>
-        Relief and Satellite are requested directly from their providers when selected. Satellite shows the modern landscape at roughly 10-metre source resolution; it is not a reconstruction of the biblical world.
-      </p>
-    </section>
-    <section class="about-section">
-      <h3>License and attribution</h3>
-      <p>
-        Geodata is adapted from OpenBible.info Bible Geocoding Data under
-        ${externalLinkMarkup(sourceMeta.license, sourceMeta.licenseUrl)}.
-        Imported records are reshaped for this application; embedded markup, images, and raw polygon/path geometry are excluded.
-        Some retained point coordinates derive from OpenStreetMap, with their per-place provenance shown in the Location tab.
-      </p>
-    </section>
-    <section class="about-section">
-      <h3>Uncertainty</h3>
-      <p>
-        Biblical geography often involves disputed identifications. Confidence bands expose OpenBible's scoring instead of hiding uncertainty.
-        Each Location tab explains whether its marker is a mapped point, settlement-level location, approximate area center, or representative point for a larger feature.
-        No marker should be read as a guaranteed exact biblical location.
-      </p>
-    </section>
-  `;
+  updateAbout({ source: sourceMeta });
 }
 
 function syncCompass() {
@@ -4075,6 +3214,7 @@ function retryMap() {
   try { map?.remove(); } catch { /* A partially initialized renderer can already be disposed. */ }
   map = null;
   mapFallback.classList.remove("is-visible");
+  updateIndex(null);
   mapLoadStatus.hidden = false;
   setMapControlsAvailable(false);
   urlFramePending = true;
@@ -4089,30 +3229,46 @@ function retryMap() {
 function setMapFallback(message = "MapLibre or the vector basemap could not load.", { stillLoading = false } = {}) {
   if (!stillLoading) window.clearTimeout(fallbackTimer);
   mapLoadStatus.hidden = true;
+  const entering = !mapFallback.classList.contains("is-visible");
   mapFallback.classList.add("is-visible");
+  if (entering) syncOverlayInert();
+  if (entering && allPlaces.length) renderDetails(placeById(state.selectedId), visiblePlacesCache);
   mapFallback.dataset.reason = message;
-  mapFallback.innerHTML = `
-    <div>
-      <strong>${stillLoading ? "The map is taking longer than expected" : allPlaces.length ? "The map couldn't load" : "The atlas couldn't load"}</strong>
-      <p>${stillLoading
-        ? "Search and place details are available while the map continues loading."
-        : allPlaces.length
-        ? "Check your connection and try again. Search and place details are still available."
-        : "The place data is unavailable. Check your connection and try again."}</p>
-      <div class="fallback-actions">
-        <button class="ghost-button" id="retryMapButton" type="button">Try again</button>
-        ${allPlaces.length ? '<button class="ghost-button" id="fallbackPlacesButton" type="button">Browse places</button>' : ""}
-      </div>
-    </div>
-  `;
-  document.getElementById("retryMapButton").addEventListener("click", retryMap);
-  document.getElementById("fallbackPlacesButton")?.addEventListener("click", revealSearchResults);
+  mapFallback.dataset.pending = String(stillLoading);
+  renderPlaceIndex();
   setMapControlsAvailable(false);
+}
+
+function renderPlaceIndex() {
+  if (!mapFallback.classList.contains("is-visible")) return;
+  const route = getActiveRoute();
+  // Keep the selected row in the index when opening a deep link or stepping
+  // beyond the initial results. The drawer handles the full paginated list.
+  const selection = visiblePlacesCache.findIndex(place => place.id === state.selectedId);
+  const pageSize = route ? route.locations.length : 24;
+  const offset = Math.floor(Math.max(selection, 0) / pageSize) * pageSize;
+  updateIndex({
+    hasData: Boolean(allPlaces.length), pending: mapFallback.dataset.pending === "true",
+    journey: route?.title, selected: state.selectedId, total: visiblePlacesCache.length,
+    offset, entries: visiblePlacesCache.slice(offset, offset + pageSize).map(placeEntry),
+    browse: revealSearchResults, retry: retryMap,
+    reset: () => resetSearchAndFilters({ fitMap: true }),
+    select(id) {
+      selectPlace(id);
+      if (isMobileLayout()) {
+        setPlaceSheetState("full");
+        mobilePlaceSummary.focus({ preventScroll: true });
+      }
+    }
+  });
 }
 
 function clearMapFallback() {
   mapLoadStatus.hidden = true;
   mapFallback.classList.remove("is-visible");
+  syncOverlayInert();
+  updateIndex(null);
+  renderDetails(placeById(state.selectedId), visiblePlacesCache);
   setMapControlsAvailable(true);
 }
 
@@ -4253,14 +3409,18 @@ function renderAll({ urlMode = "replace", summaryImmediate = true } = {}) {
   const visiblePlaces = getVisiblePlaces();
   normalizeSelection(visiblePlaces);
   const selectedPlace = placeById(state.selectedId);
-  renderStaticControls();
+  renderRoutePicker();
+  if (openDrawer === "filters") renderFilterOptions();
   renderActiveFilters(visiblePlaces);
   renderSummary(visiblePlaces, { immediate: summaryImmediate });
   syncDocumentTitle();
   renderMobilePlaceSummary(selectedPlace);
-  renderPlacesPanel(visiblePlaces);
+  if (openDrawer === "places") renderPlacesPanel(visiblePlaces);
+  renderPlaceIndex();
   renderDetails(selectedPlace, visiblePlaces);
-  setPlaceSheetState(state.placeSheet, { updateMapPadding: false, animate: false });
+  // requestUrlSync below owns this render's history write. Replacing the
+  // outgoing entry here would store the next place's filters on the old URL.
+  setPlaceSheetState(state.placeSheet, { updateMapPadding: false, animate: false, persistView: false });
   renderMap(visiblePlaces);
   requestAnimationFrame(() => bindScrollEdgeContainers(document, { revealActive: true }));
   if (urlMode) requestUrlSync(urlMode);
@@ -4336,6 +3496,7 @@ function bindGlobalEvents() {
     state.placeOrder = normalizePlaceOrder(placeOrderSelect.value);
     const visiblePlaces = getVisiblePlaces();
     renderPlacesPanel(visiblePlaces);
+    renderPlaceIndex();
     renderDetails(placeById(state.selectedId), visiblePlaces);
     requestUrlSync("replace");
   });
@@ -4440,6 +3601,13 @@ function bindGlobalEvents() {
 
   document.addEventListener("keydown", (event) => {
     if (trapOverlayFocus(event)) return;
+    if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing
+      && !openDrawer && routeMenu.hidden && !searchInput.closest("[inert]")
+      && !event.target.closest("input, textarea, select, [contenteditable]")) {
+      event.preventDefault();
+      searchInput.focus();
+      return;
+    }
     if (event.key !== "Escape") return;
     if (closeTopMobileOverlay()) event.preventDefault();
   });
@@ -4476,13 +3644,6 @@ function bindGlobalEvents() {
   clearFilters.addEventListener("click", () => {
     resetPlaceFilters({ fitMap: true });
     filterDone.focus({ preventScroll: true });
-  });
-
-  activeFilters.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element)) return;
-    const resetButton = event.target.closest("[data-clear-active-filters]");
-    if (!resetButton) return;
-    resetSearchAndFilters({ fitMap: true });
   });
 
   searchClear.addEventListener("click", () => {
@@ -4547,16 +3708,20 @@ function bindGlobalEvents() {
   placesSearchInput.addEventListener("compositionend", endSearchComposition);
 }
 
+function setPlaceControlsAvailable(available) {
+  for (const control of [searchInput, searchClear, filterToggle, routePickerButton, placesToggle, aboutToggle, shareButton]) {
+    control.disabled = !available;
+  }
+}
+
 function renderLoading() {
+  setPlaceControlsAvailable(false);
+  setMapControlsAvailable(false);
   mobilePlaceSummary.disabled = true;
   mobilePlaceSummaryTitle.textContent = "Loading places";
   mobilePlaceSummaryMeta.textContent = "Preparing the OpenBible data snapshot.";
   mobilePlaceSummaryAction.textContent = "Loading";
-  detailCard.innerHTML = `
-    <p class="section-label">Data</p>
-    <h2 class="detail-title">Loading places</h2>
-    <div class="empty-state">Loading the pinned OpenBible data snapshot.</div>
-  `;
+  updatePanel({ loading: true, status: "Loading places", message: "Preparing the atlas…" });
   syncPlaceSheetSummaryState();
   syncPlaceDetailSurface();
 }
@@ -4589,18 +3754,14 @@ async function boot() {
     mobilePlaceSummaryTitle.textContent = "Data unavailable";
     mobilePlaceSummaryMeta.textContent = "The OpenBible data snapshot could not load.";
     mobilePlaceSummaryAction.textContent = "Unavailable";
-    detailCard.innerHTML = `
-      <p class="section-label">Data</p>
-      <h2 class="detail-title">Data unavailable</h2>
-      <div class="empty-state">The place data could not load. Check your connection and try again.</div>
-    `;
-    [searchInput, searchClear, filterToggle, routePickerButton, placesToggle, aboutToggle].forEach((control) => { control.disabled = true; });
+    updatePanel({ status: "Data unavailable", message: "The place data could not load. Check your connection and try again." });
     setMapFallback("The OpenBible data snapshot could not load.");
     syncPlaceSheetSummaryState();
     syncPlaceDetailSurface();
     return;
   }
 
+  setPlaceControlsAvailable(true);
   urlStateReady = true;
   restoreHistoryView({ frame: true });
   try {

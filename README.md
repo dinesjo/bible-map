@@ -10,7 +10,7 @@ The app is English-first. Place records come from `public/data/openbible-places.
 
 See [NOTICE.md](./NOTICE.md) for third-party data attribution and change notes.
 
-See the [current UI audit](./docs/ui-polish-2026-10-20.md) for interface changes and Browser verification, the [journey-map follow-up](./docs/ui-polish-follow-up-2026-10-19.md), and the [initial design notes](./docs/ui-audit-2026-10-19.md).
+Earlier design work is recorded in the [UI audit](./docs/ui-polish-2026-10-20.md), [journey-map follow-up](./docs/ui-polish-follow-up-2026-10-19.md), and [initial design notes](./docs/ui-audit-2026-10-19.md).
 
 Relief and Satellite tiles are requested directly from their providers when selected. The static app does not proxy or persist third-party map tiles.
 
@@ -21,7 +21,32 @@ npm install
 npm run dev
 ```
 
-The map uses MapLibre 6 and requires WebGL2. Search and the field guide remain available when the map cannot load.
+The map uses MapLibre 6 and requires WebGL2. If the renderer or style fails, the place index keeps search, filters, journeys and the reader available. Press `/` to focus search and Enter to open results.
+
+### UI architecture
+
+- `src/app.js` owns atlas selection, filters, the URL, browser history and MapLibre. It passes display data and callbacks to React components in `src/components`. Keep shareable state in the controller.
+- `src/components/mount.tsx` attaches a React root to each stable host. The controller can move a host between the desktop panel and phone sheet. Rendering commits synchronously so the controller can measure the panel and restore its scroll position.
+- The reader owns its focus targets and native disclosure state. `DisclosureScope` remembers expanded sections across tab switches and resets on a place change. Book and passage filters live in browser history so Back and Forward can restore them.
+- Extend the shared controls in `src/components/ui` before adding feature-specific buttons. Use the existing button variants, Radix keyboard behavior and Lucide icons. The reader uses Motion for brief transitions and respects reduced motion.
+- Set colors, typography, spacing and timing in `src/styles/theme.css`. Shared control styles live in `src/styles/primitives.css` and feature styles alongside it. The map canvas, overlays and viewport layout remain in `src/styles.css`.
+
+### Interface checks
+
+`npm run typecheck` checks the TypeScript components and browser tests. `npm run format:check` checks formatting for those files and the component styles.
+
+Run the browser suite against the compiled app and local tile fixtures with Chromium installed.
+
+```sh
+npx playwright install chromium
+npm run test:ui
+```
+
+Set `CHROMIUM_PATH` to an existing Chromium executable to use that installation. The tests use ports 5186 and 5187 and block external HTTPS requests. Live cartography needs a separate visual check.
+
+The **Check app** job runs four `@smoke` browser tests covering history, disclosures, phone focus and landscape layout. They reuse the build from `npm run check` and the Linux runner’s installed Chrome. Playwright runs one worker alongside the Docker build on the same runner. The browser command stops at the first failure and has a 60-second timeout. Both checks must pass. Run the full browser suite locally with `npm run test:ui`.
+
+To reproduce the CI subset locally, run `npm run check` followed by `npm run test:ui:smoke`.
 
 For a local accessibility scan, open the development URL with `?audit`, then press **Alt+Shift+A**. Press **Alt+Shift+H** to hide the results. Open each dialog or disclosure before scanning it. The axe-core audit panel is excluded from production builds; the normal app has no audit controls.
 

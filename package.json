@@ -8,17 +8,39 @@
     "import:openbible": "node scripts/sync-openbible-data.mjs",
     "validate:data": "node scripts/validate-atlas-data.mjs",
     "test": "node --test",
-    "check": "npm run test && npm run validate:data && npm run build",
+    "check": "npm run typecheck && npm run test && npm run validate:data && npm run build",
     "check:server": "node scripts/check-static-server.mjs",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "preview:fixtures": "node scripts/serve-ui-fixtures.mjs"
+    "preview:fixtures": "node scripts/serve-ui-fixtures.mjs",
+    "typecheck": "tsc",
+    "test:ui": "npm run build && playwright test",
+    "format:check": "prettier --check src/components src/styles e2e playwright.config.ts tsconfig.json",
+    "test:ui:smoke": "playwright test --grep @smoke --max-failures=1"
   },
   "dependencies": {
-    "maplibre-gl": "^6.15.0"
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/lora": "^5.3.1",
+    "@radix-ui/react-slot": "^1.5.3",
+    "@radix-ui/react-tabs": "^1.2.4",
+    "@radix-ui/react-toggle-group": "^1.2.4",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.91.0",
+    "maplibre-gl": "^6.15.0",
+    "motion": "^15.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "axe-core": "^4.14.0",
+    "prettier": "^3.10.3",
+    "typescript": "5.9",
     "vite": "^8.0.16"
   }
 }

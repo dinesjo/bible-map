@@ -13,6 +13,12 @@ const renderer = assets.find((name) => /^map-renderer-.*\.js$/.test(name));
 const worker = assets.find((name) => /^maplibre-gl-worker-.*\.js$/.test(name));
 assert.ok(entry && css && renderer && worker, "The build must include the entry, styles, map renderer, and worker");
 
+function visualAsset(pattern) {
+  const file = assets.find(name => pattern.test(name));
+  assert.ok(file, `Missing visual asset matching ${pattern}`);
+  return `/assets/${file}`;
+}
+
 const paths = [
   ["/", "text/html"],
   ["/data/openbible-places.json", "application/json"],
@@ -20,8 +26,9 @@ const paths = [
   [`/assets/${renderer}`, "application/javascript"],
   [`/assets/${worker}`, "application/javascript"],
   [css, "text/css"],
-  ["/fonts/Newsreader-Variable.woff2", "font/woff2"],
-  ["/fonts/SourceSans3-Variable.woff2", "font/woff2"],
+  [visualAsset(/^lora-latin-wght-normal-.*\.woff2$/), "font/woff2"],
+  [visualAsset(/^dm-sans-latin-wght-normal-.*\.woff2$/), "font/woff2"],
+  [visualAsset(/^jerusalem-.*\.webp$/), "image/webp"],
   ["/favicon.svg", "image/svg+xml"],
   ["/site.webmanifest", "application/manifest+json"]
 ];
