@@ -30,15 +30,19 @@ jobs:
       - name: Check app
         run: npm run check
 
-      # Share the previous step's dist/ and the runner's installed browser.
-      - name: Check reader interactions
-        timeout-minutes: 1
+      # Chrome reads the existing dist/ while Docker builds its own copy.
+      # Keep both checks on one runner and require both exit codes to pass.
+      - name: Check reader interactions and build production image
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
-        run: npm run test:ui:smoke
-
-      - name: Build production image
-        run: docker build --pull --tag bible-map:check .
+        shell: bash
+        run: |
+          docker build --pull --quiet --tag bible-map:check . &
+          build_pid=$!
+          smoke_status=0
+          timeout 60s npm run test:ui:smoke || smoke_status=$?
+          wait "$build_pid"
+          exit "$smoke_status"
 
       - name: Check production server
         run: |

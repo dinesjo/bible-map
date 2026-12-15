@@ -44,7 +44,7 @@ npm run test:ui
 
 Set `CHROMIUM_PATH` to an existing Chromium executable to use that installation. The tests use ports 5186 and 5187 and block external HTTPS requests. Live cartography needs a separate visual check.
 
-The existing **Check app** job runs only the four `@smoke` browser tests. They cover history, disclosures, phone focus and landscape layout. They reuse the build from `npm run check` and the Linux runner’s installed Chrome. Playwright runs one worker, stops at the first failure and has a one-minute step timeout. The full browser suite runs locally.
+The **Check app** job runs four `@smoke` browser tests covering history, disclosures, phone focus and landscape layout. They reuse the build from `npm run check` and the Linux runner’s installed Chrome. Playwright runs one worker alongside the Docker build on the same runner. The browser command stops at the first failure and has a 60-second timeout. Both checks must pass. Run the full browser suite locally with `npm run test:ui`.
 
 To reproduce the CI subset locally, run `npm run check` followed by `npm run test:ui:smoke`.
 
