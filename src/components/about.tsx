@@ -100,7 +100,7 @@ export function About({ source }: { source: Source }) {
           <li>
             <strong>Read the passages</strong>
             <span>
-              Open References to browse by book or search for a verse. Verse
+              Choose a verse or open the full list for more references. Verse
               links open the English Standard Version on Bible Gateway.
             </span>
           </li>
@@ -114,9 +114,8 @@ export function About({ source }: { source: Source }) {
         </p>
         <p>
           Clay highlights your selection. Marker colors show how confident
-          OpenBible is in each identification. The Location tab explains the
-          evidence and whether a point represents a specific site, a settlement
-          or a wider area.
+          OpenBible is in each identification. Choose “About this location” for
+          sources and other proposed sites.
         </p>
         <p>
           The AI-generated illustration of Jerusalem shows the modern skyline.
@@ -169,8 +168,8 @@ export function About({ source }: { source: Source }) {
           </External>
           . Imported records are reshaped for this application. Embedded markup,
           images, and raw polygon and path geometry are excluded. Some retained
-          coordinates derive from OpenStreetMap. See Location for individual
-          sources.
+          coordinates derive from OpenStreetMap. See “About this location” for
+          individual sources.
         </p>
       </section>
     </>

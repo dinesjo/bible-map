@@ -80,9 +80,7 @@ const scrollEdgeConfigs = [
   { selector: ".character-grid", axis: "y" },
   { selector: ".about-content", axis: "y" },
   { selector: ".place-list", axis: "y" },
-  { selector: ".route-menu-options", axis: "y" },
-  { selector: ".reference-book-distribution .book-bars", axis: "y" },
-  { selector: ".detail-tabs", axis: "x" }
+  { selector: ".route-menu-options", axis: "y" }
 ];
 
 mount(".atlas-bar", Toolbar)({});
@@ -2314,16 +2312,6 @@ function normalizeReferenceBook(place) {
   state.referenceBook = "all";
 }
 
-function bibleVerseReferenceLabel(count) {
-  return pluralize(count, "Bible verse reference");
-}
-
-function verseMetaLine(place) {
-  const summary = referenceSummaryForPlace(place);
-  if (!summary.total) return "No Bible verse references";
-  return `${bibleVerseReferenceLabel(summary.total)} in ${pluralize(summary.bookCount, "book")}`;
-}
-
 function openBibleScoreLine(place) {
   const confidence = confidenceMeta[place.confidence]?.label || "Unknown";
   if (!Number.isFinite(place.confidenceScore)) return `${confidence} confidence`;
@@ -2343,52 +2331,19 @@ function openBibleScoringVotesLine(place) {
     : `The selected identification has ${voteText}.`;
 }
 
-function coordinateText(place) {
-  const formatCoordinate = (value) => Number(value.toFixed(5)).toString();
-  return `${formatCoordinate(place.lat)}, ${formatCoordinate(place.lng)}`;
-}
-
-function distanceText(meters) {
-  if (!Number.isFinite(meters)) return null;
-  if (meters >= 1000) return `about ${Number((meters / 1000).toFixed(1))} km`;
-  return `about ${formatNumber(meters)} m`;
-}
-
-function pointRoleCopy(candidate) {
-  const role = candidate?.resolution?.lonlatType;
-  if (role === "representative point") {
-    return {
-      title: "Representative point",
-      detail: "A point inside a region or along a path, not the feature's full extent."
-    };
-  }
-  if (role === "center") {
-    const radius = distanceText(candidate?.resolution?.radiusMeters);
-    return {
-      title: "Approximate area center",
-      detail: radius ? `The possible area extends ${radius} from this center.` : "This is the center of an approximate possible area."
-    };
-  }
-  if (role === "settlement") {
-    return {
-      title: "Settlement-level location",
-      detail: "The exact position within this settlement is not known."
-    };
-  }
-  return {
-    title: "Mapped point",
-    detail: "OpenBible represents this candidate with a point coordinate."
-  };
-}
-
 function overviewLocationNote(place) {
-  if (place.confidence === "unknown") return "The source does not establish a reliable location.";
-  if (place.candidateCount > 1) return `${formatNumber(place.candidateCount)} locations have been proposed. This is the source's highest-scored candidate.`;
   const role = place.bestIdentification?.resolution?.lonlatType;
-  if (role === "representative point") return "This point represents a larger region or a route.";
-  if (role === "center") return "This marks the center of an approximate possible area.";
-  if (role === "settlement") return "The exact position within this settlement is uncertain.";
-  return "The source maps this place to a single location.";
+  const notes = [];
+  if (place.confidence === "unknown") notes.push("The location is uncertain.");
+  if (role === "representative point") {
+    const type = place.bestIdentification.resolution.type;
+    notes.push(type === "river" || type === "road"
+      ? `The marker shows one point along the ${type}.`
+      : "The marker represents a wider area.");
+  }
+  if (role === "center") notes.push("The marker shows the approximate center of the area.");
+  if (role === "settlement") notes.push("The exact site within the settlement is uncertain.");
+  return notes.join(" ");
 }
 
 function groupReferenceResults(references) {
@@ -2397,10 +2352,8 @@ function groupReferenceResults(references) {
     const testament = reference.testament || "unknown";
     const testamentGroup = groups.get(testament) || {
       testament,
-      count: 0,
       books: new Map()
     };
-    testamentGroup.count += 1;
 
     const bookKey = reference.bookId || "Unknown";
     const bookGroup = testamentGroup.books.get(bookKey) || {
@@ -2412,13 +2365,8 @@ function groupReferenceResults(references) {
     bookGroup.count += 1;
 
     const chapterKey = Number.isInteger(reference.chapter) ? String(reference.chapter) : "other";
-    const chapterGroup = bookGroup.chapters.get(chapterKey) || {
-      chapter: reference.chapter,
-      references: []
-    };
-    chapterGroup.references.push(reference);
-
-    bookGroup.chapters.set(chapterKey, chapterGroup);
+    if (!bookGroup.chapters.has(chapterKey)) bookGroup.chapters.set(chapterKey, []);
+    bookGroup.chapters.get(chapterKey).push(reference);
     testamentGroup.books.set(bookKey, bookGroup);
     groups.set(testament, testamentGroup);
   });
@@ -2441,6 +2389,7 @@ function referenceResults(references) {
     .sort((a, b) => a.sort - b.sort);
   const visible = matches.slice(0, state.referenceLimit);
   return {
+    visible,
     filtered: matches.length,
     shown: visible.length,
     next: Math.min(REFERENCE_PAGE_SIZE, matches.length - visible.length),
@@ -2458,18 +2407,17 @@ function locationEvidence(place) {
   const modernName = modern?.name || best?.name || "No named modern identification";
   const description = best?.description || modernName;
   return {
-    modernName, description, coordinates: coordinateText(place), role: pointRoleCopy(best),
+    description,
     confidence: confidenceLabel(place.confidence), level: place.confidence, note: overviewLocationNote(place),
-    chain: best?.identification?.description || description,
-    score: best?.identification?.score, coordinateSource: source,
+    coordinateSource: source,
     precision: modern?.precision?.description || "No precision description is listed.",
-    estimate: modern?.precision?.meters ? distanceText(modern.precision.meters) : null,
+    modernName,
     notes: [
       { title: "General-location notes", items: modern?.accuracyNotes || [] },
       { title: "Point-selection notes", items: modern?.precisionNotes || [] }
     ],
     alternatives: place.alternatives.map(item => ({
-      name: item.name || item.description || "Other possible location",
+      name: item.description || item.name || "Other possible location",
       confidence: confidenceLabel(item.confidence), score: item.locationScore
     })),
     candidates: place.candidateCount, sourceScore: openBibleScoreLine(place),
@@ -2486,8 +2434,7 @@ function readerReferences(place, visiblePlaces, references) {
     requestUrlSync("replace");
   }
   return {
-    total: summary.total, old: summary.oldTestamentCount || 0, recent: summary.newTestamentCount || 0,
-    books, ordered: [...books].sort((a, b) => bookSort(a.bookId, b.bookId)),
+    total: summary.total, ordered: [...books].sort((a, b) => bookSort(a.bookId, b.bookId)),
     book: state.referenceBook, search: state.referenceSearch,
     results: state.detailTab === "references" ? referenceResults(references) : undefined,
     setFilter(field, value) {
@@ -2498,13 +2445,6 @@ function readerReferences(place, visiblePlaces, references) {
     showMore() {
       state.referenceLimit += REFERENCE_PAGE_SIZE;
       refresh();
-    },
-    selectBook(book) {
-      state.referenceBook = book;
-      state.referenceLimit = REFERENCE_PAGE_SIZE;
-      state.referenceSearch = "";
-      if (!setDetailTab("references", place, visiblePlaces)) refresh();
-      detailCard.scrollTop = 0;
     }
   };
 }
@@ -2536,6 +2476,8 @@ function renderDetails(place, visiblePlaces) {
   normalizeReferenceBook(place);
   const context = placeContext[place.id];
   const references = referenceDetailsForPlace(place);
+  const featured = context?.references.map(label => references.find(ref => ref.readable === label)).filter(Boolean) || [];
+  const preview = references.length <= 3 ? references : featured.length ? featured : references.slice(0, 3);
   const visibleIds = new Set(visiblePlaces.map(item => item.id));
   const order = route ? route.locations.map(placeById).filter(item => item && visibleIds.has(item.id)) : visiblePlaces;
   const index = order.findIndex(item => item.id === place.id);
@@ -2564,8 +2506,7 @@ function renderDetails(place, visiblePlaces) {
     illustration: place.id === "a15257a",
     tab: state.detailTab, onTab: tab => setDetailTab(tab, place, visiblePlaces),
     context: context?.summary,
-    passages: context?.references.map(label => references.find(ref => ref.readable === label)).filter(Boolean) || [],
-    preview: references.length <= 12 ? references : [],
+    passages: preview,
     references: readerReferences(place, visiblePlaces, references), evidence: locationEvidence(place),
     journey, related: storyRoutes.filter(item => item.locations.includes(place.id)), onRoute: handleRouteSelection,
     previous: readerPlace(order[index - 1]), next: index >= 0 ? readerPlace(order[index + 1]) : undefined,
@@ -2856,7 +2797,7 @@ function renderMapLegend(route) {
     <div class="journey-key-row"><span class="legend-step-marker" aria-hidden="true">1</span><p>Numbers follow the journey's stop list. Select a stop to explore it.</p></div>
     <div class="journey-key-row"><span class="legend-stop-group" aria-hidden="true">3<small>stops</small></span><p>Nearby stops share a group. Select it to zoom in; stops at the same point open a list.</p></div>
     <div class="journey-key-row"><span class="legend-route-line" aria-hidden="true"></span><p>Dashed lines connect selected places schematically. They do not trace an exact historical path.</p></div>
-    <p class="legend-caveat">Clay highlights your selected stop. See Location for its identification and confidence.</p>
+    <p class="legend-caveat">Clay highlights your selected stop. Open the place for its location confidence.</p>
     ${mapKeyboardHint}
   ` : atlasLegendMarkup;
 }
@@ -2876,11 +2817,11 @@ function renderMobilePlaceSummary(place) {
   const routePosition = route?.locations.indexOf(place.id) ?? -1;
   mobilePlaceSummary.disabled = false;
   mobilePlaceSummaryTitle.textContent = displayPlaceName(place);
+  const types = place.types.filter(type => type !== "special");
+  const kind = types.length > 2 ? "Multiple types" : types.map(typeLabel).join(" / ") || placeTypeLabel(place);
   mobilePlaceSummaryMeta.textContent = routePosition >= 0
     ? `Stop ${routePosition + 1} of ${route.locations.length} · ${route.title}`
-    : summary.total
-    ? `${pluralize(summary.total, "verse reference")} · ${pluralize(summary.bookCount, "book")}`
-    : "Related historical place · No verse references";
+    : `${kind} · ${confidenceLabel(place.confidence)} confidence · ${summary.total ? pluralize(summary.total, "verse") : "No verses"}`;
 }
 
 function renderAbout() {
