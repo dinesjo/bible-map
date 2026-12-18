@@ -55,7 +55,7 @@ Development-only tools, excluded from production builds:
 
 CI never fetches upstream data. To change the data, edit `scripts/sync-openbible-data.mjs` and run `npm run import:openbible`. Moving to another OpenBible commit also means updating `OPENBIBLE_SOURCE_COMMIT` in `src/data/atlas-data.js`, the expected counts and snapshot date in the import script, the expected values at the top of `scripts/validate-atlas-data.mjs`, and the figures in this file and `NOTICE.md`.
 
-The vector icon source is `public/favicon.svg`. To regenerate the PNG and ICO icons with a separate Sharp installation:
+The Open Atlas favicon in `public/favicon.svg` includes a simplified drawing for sizes below 32 pixels. The header uses `src/assets/open-atlas.svg`, a transparent version with dark page edges for the light background. Regenerate the ICO, Apple touch icon and web app PNGs from the favicon with a separate local Sharp installation.
 
 ```sh
 npm install --prefix /tmp/bible-map-artwork --no-package-lock sharp

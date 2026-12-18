@@ -1,5 +1,4 @@
 import {
-  Map,
   Search,
   Share2,
   Info,
@@ -9,6 +8,7 @@ import {
   Route,
   Check,
 } from "lucide-react";
+import openAtlas from "../assets/open-atlas.svg";
 import { Button } from "./ui/button";
 
 export function Toolbar() {
@@ -18,7 +18,7 @@ export function Toolbar() {
         Skip to map
       </a>
       <a className="brand-block" href="/">
-        <Map className="brand-mark" strokeWidth={1.5} />
+        <img className="brand-mark" src={openAtlas} alt="" />
         <h1 className="brand-name">Bible Map</h1>
       </a>
       <form

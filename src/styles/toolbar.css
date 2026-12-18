@@ -12,19 +12,23 @@
 }
 .brand-block {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 14px;
   width: fit-content;
+  font: 700 clamp(24px, 2.25vw, 36px)/1.1 var(--font-serif);
   color: var(--ink);
   text-decoration: none;
 }
 .brand-mark {
-  width: 42px;
-  height: 42px;
+  /* Match the book's right edge to the capital B. The corner sits 5% above the SVG baseline. */
+  width: 1.13em;
+  height: 1.13em;
+  margin-top: -0.22em;
+  transform: translateY(5%);
 }
 .brand-name {
   margin: 0;
-  font: 700 clamp(24px, 2.25vw, 36px)/1.1 var(--font-serif);
+  font: inherit;
   letter-spacing: -0.04em;
   white-space: nowrap;
 }
@@ -118,10 +122,6 @@
   .atlas-actions {
     gap: 4px;
   }
-  .brand-mark {
-    width: 34px;
-    height: 34px;
-  }
   .brand-block {
     gap: 9px;
   }
@@ -172,11 +172,7 @@
     padding: calc(12px + var(--safe-top)) max(12px, var(--safe-right)) 14px
       max(12px, var(--safe-left));
   }
-  .brand-mark {
-    width: 28px;
-    height: 28px;
-  }
-  .brand-name {
+  .brand-block {
     font-size: 23px;
   }
   .atlas-bar > .search-shell {
@@ -215,7 +211,7 @@
   .brand-mark {
     display: none;
   }
-  .brand-name {
+  .brand-block {
     font-size: 20px;
   }
   .atlas-bar > .search-shell {
