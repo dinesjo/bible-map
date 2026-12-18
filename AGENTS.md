@@ -1,57 +1,39 @@
 # AGENTS.md
 
-## Project State
+Bible Map is a static, English-first atlas of biblical places: a Vite app with a JavaScript controller (`src/app.js`), React and TypeScript components (`src/components`), MapLibre and a generated OpenBible data file. There is no backend. It runs as a quiet beta; treat it as an MVP candidate until the launch bar below is met.
 
-Bible Map is an English-first, static Bible geography app. It is already deployed as a quiet/live beta, but should be treated as MVP-candidate until the public launch checklist is closed.
+`README.md` documents the architecture, every npm script, testing, data import and deployment. Read it before larger changes, and keep it accurate when you change any of those.
 
-The app now uses a pinned OpenBible.info Bible Geocoding Data snapshot as the canonical place dataset: 1,309 coordinate-backed ancient places, 33 unresolved ancient records counted in metadata, source-backed confidence bands, searchable references, MapLibre layer-based markers/labels, three shareable map views, 10 editorial routes, responsive drawers, Docker packaging, and deterministic CI validation.
+## Before you finish
 
-## Stack
+- `npm run check` must pass (type check, unit tests, data validation and build).
+- After changing `src/components`, `src/styles`, `e2e` or TypeScript config, run `npm run format:check`.
+- After UI changes, run `npm run test:ui` and look at the result at desktop and phone widths. If Playwright's own Chromium is not installed, set `CHROMIUM_PATH` to an existing Chromium executable. The tests use synthetic map tiles, so live cartography needs a separate look in `npm run dev`.
 
-- Vite static frontend, no backend.
-- Vanilla JavaScript in `src/app.js`.
-- App constants, Bible book order, confidence metadata, and editorial routes in `src/data/atlas-data.js`.
-- Map view metadata, URL-state helpers, source definitions, and overlay layers in `src/data/map-views.js`.
-- Generated OpenBible browser data in `public/data/openbible-places.json`.
-- Manual OpenBible import script in `scripts/sync-openbible-data.mjs`, pinned to commit `7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f`.
-- Third-party data attribution and transformation notes in `NOTICE.md`.
-- Styling in `src/styles.css`.
-- Map rendering through `maplibre-gl`.
-- Atlas uses OpenFreeMap Liberty; Relief adds Mapterhorn elevation hillshade; Satellite uses the non-commercial EOxCloudless 2025 composite.
-- Production image is built from `Dockerfile` and published by `.github/workflows/publish-container.yml` to `ghcr.io/dinesjo/bible-map`.
+## Rules
 
-## Commands
+- Keep public UI and copy in English.
+- Keep the app static unless there is a clear reason for a backend.
+- Keep shareable state in the controller. Components receive display data and callbacks; the controller owns the URL and browser history.
+- Never hand-edit `public/data/openbible-places.json`. Change `scripts/sync-openbible-data.mjs` and rerun `npm run import:openbible`, which needs network access. CI never fetches upstream data.
+- Keep OpenBible ancient ids such as `a15257a` (Jerusalem) stable. Journeys, place introductions, the default selection and shared URLs depend on them.
+- Add any new reference book to `bookOrder` in `src/data/atlas-data.js`.
+- The data validator pins exact counts and distributions. If the data changes on purpose, update its expected values; don't loosen the checks.
+- Keep the reader's URL values `tab=overview|references|evidence`. Shared links use them, although the reader no longer has tabs.
+- When changing map providers or layers, keep complete attribution in the map's attribution control (provider credits in `src/data/map-views.js`, the OpenBible credit in `src/app.js`) and in `NOTICE.md`.
+- Satellite is modern imagery, not a reconstruction of biblical geography, and its EOxCloudless source is licensed for non-commercial use only.
+- Prettier covers only the `format:check` paths. Don't reformat `src/app.js`, `src/data`, `src/ui`, `scripts` or `src/styles.css`.
 
-- `npm install` installs dependencies.
-- `npm run dev` starts Vite for local development.
-- `npm run import:openbible` manually regenerates `public/data/openbible-places.json` from the pinned OpenBible commit. This requires network access and is not run in CI.
-- `npm run validate:data` checks the committed generated snapshot, source metadata, exact expected counts, OpenBible URLs, confidence bands, coordinates, and route references.
-- `npm run build` creates the production static bundle in `dist/`.
-- `npm run check` runs data validation and the production build. Docker builds also run this check before producing the Nginx image.
-- `docker compose up -d` runs the published container on port `8080`.
+## Known gaps
 
-## Editing Guidelines
+- No social preview metadata.
+- No analytics, error monitoring or privacy text.
+- No visual regression tests.
+- The map depends on the public OpenFreeMap, Mapterhorn and EOX endpoints.
+- First load is about 1.2 MB gzipped: mostly the place data (about 740 KB) and MapLibre (about 270 KB), which load in parallel.
+- The place data is a pinned 2021 OpenBible snapshot, not a live feed.
+- Images, OpenStreetMap polygons and paths, and user contributions are deferred on purpose.
 
-- Keep public UI and product copy English unless the product direction changes again.
-- Do not hand-edit generated place records in `public/data/openbible-places.json` except to review/import output. Change import behavior in `scripts/sync-openbible-data.mjs`, then rerun `npm run import:openbible`.
-- Keep OpenBible ancient ids stable. Editorial routes, default selection, and UI state depend on them.
-- New reference books must be added to `bookOrder` so filters and sorting remain coherent.
-- Do not commit `dist/`; it is generated and ignored.
-- Keep the app static unless there is a clear reason to add a backend.
-- Preserve complete third-party map attribution in both MapLibre controls and `NOTICE.md` when changing providers or layer definitions.
-- Treat Satellite as modern contextual imagery, not a reconstruction of biblical geography; its current source is licensed for non-commercial use.
-- Run `npm run check` before considering a change ready.
+## Launch bar
 
-## Known Product Gaps
-
-- No social preview metadata yet.
-- No automated browser, accessibility, or visual regression tests.
-- No analytics/error monitoring, privacy text, or launch instrumentation.
-- The map views depend on public OpenFreeMap, Mapterhorn, and EOX endpoints and their availability.
-- The JavaScript bundle is large because MapLibre is bundled into the app.
-- OpenBible data is a pinned 2021 baseline, not a live-updated feed.
-- Images, OSM-derived polygons/paths, and user contribution workflows are intentionally deferred.
-
-## Launch Bar
-
-Before advertising broadly, verify the live URL on desktop and mobile, add brand/social metadata, decide whether the public map providers are acceptable for expected traffic, add any required privacy text if analytics is introduced, and keep `npm run check` green.
+Before advertising broadly: check the live site on desktop and mobile, add brand and social metadata, decide whether the public map providers can handle the expected traffic, add privacy text if analytics is introduced, and keep `npm run check` green.

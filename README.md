@@ -1,118 +1,80 @@
 # Bible Map
 
-Static, source-backed Bible geography app built with Vite, MapLibre, and a pinned OpenBible.info Bible Geocoding Data snapshot.
+A static, English-first atlas of biblical places. It maps 1,309 places from a pinned [OpenBible.info Bible Geocoding Data](https://github.com/openbibleinfo/Bible-Geocoding-Data) snapshot, shows how confident the source is in each location, and links each verse reference to the ESV on Bible Gateway. Ten editorial journeys and 21 short place introductions add context. There is no backend.
 
-The map offers three shareable cartographic views: Atlas for clear reference reading, Relief for landform context, and Satellite for modern Earth imagery. Every view keeps the same biblical places, filters, routes, and evidence.
+Three map views share the same places, filters and journeys. The URL records the view, place, journey, search and filters, so any state can be shared: **Atlas** (OpenFreeMap vector tiles), **Relief** (Mapterhorn elevation hillshade) and **Satellite** (EOxCloudless 2025 imagery, licensed for non-commercial use). The browser loads tiles directly from those providers; the app does not proxy or store them. See [NOTICE.md](./NOTICE.md) for attribution and licenses.
 
-Choosing a journey scopes the map, ordered stop list, search, and filters to that guide. Numbered markers show individual steps; nearby stops group with names and expand when selected. Records sharing an exact coordinate open a chooser. Returning to the atlas restores all places.
-
-The app is English-first. Place records come from `public/data/openbible-places.json`, generated from OpenBible commit `7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f` under CC BY 4.0. The generated browser data includes 1,309 coordinate-backed ancient places and records 33 unresolved OpenBible ancient entries in source metadata. Short editorial introductions in `src/data/place-context.js` connect 21 places with key passages; validation checks each linked reference against its exact place record.
-
-See [NOTICE.md](./NOTICE.md) for third-party data attribution and change notes.
-
-Earlier design work is recorded in the [UI audit](./docs/ui-polish-2026-10-20.md), [journey-map follow-up](./docs/ui-polish-follow-up-2026-10-19.md), and [initial design notes](./docs/ui-audit-2026-10-19.md).
-
-Relief and Satellite tiles are requested directly from their providers when selected. The static app does not proxy or persist third-party map tiles.
-
-## Local Development
+## Development
 
 ```sh
 npm install
 npm run dev
 ```
 
-The map uses MapLibre 6 and requires WebGL2. If the renderer or style fails, the place index keeps search, filters, journeys and the reader available. Press `/` to focus search and Enter to open results.
+The map needs WebGL2. If the renderer or map style fails, the place list keeps search, filters, journeys and the reader working.
 
-### UI architecture
+| Command | Purpose |
+| --- | --- |
+| `npm run check` | Type check, unit tests, data validation and production build. CI and the Docker build run this. |
+| `npm run typecheck` | `tsc` over `src/components`, `e2e` and `playwright.config.ts`. |
+| `npm test` | Unit tests in `tests/` for `src/data` and the map theme. |
+| `npm run validate:data` | Checks the committed place data: exact counts, scores, confidence bands, coordinates, source URLs, journey stops and introduction references. |
+| `npm run build` | Production bundle in `dist/`. |
+| `npm run format:check` | Prettier over `src/components`, `src/styles`, `e2e` and TypeScript config. Other files are not Prettier-formatted. |
+| `npm run test:ui` | Builds, then runs the Playwright suite in `e2e/`. |
+| `npm run test:ui:smoke` | The four `@smoke` browser tests that CI runs, against an existing build. |
+| `npm run preview:fixtures` | Serves `dist/` with synthetic map tiles and controls for slow or failing responses. |
+| `npm run check:server` | Compares a running production container with `dist/`. |
+| `npm run import:openbible` | Regenerates the place data from the pinned OpenBible commit. Needs network access. |
+
+## Architecture
 
 - `src/app.js` owns atlas selection, filters, the URL, browser history and MapLibre. It passes display data and callbacks to React components in `src/components`. Keep shareable state in the controller.
 - `src/components/mount.tsx` attaches a React root to each stable host. The controller can move a host between the desktop panel and phone sheet. Rendering commits synchronously so the controller can measure the panel and restore its scroll position.
+- The reader has three views: an overview, the full reference list and “About this location”. Their URL values, `tab=overview|references|evidence`, predate the current design and stay for existing shared links.
 - The reader owns its focus targets and native disclosure state. `DisclosureScope` remembers expanded sections across reader views and resets on a place change. Book and passage filters live in browser history so Back and Forward can restore them.
 - Extend the shared controls in `src/components/ui` before adding feature-specific buttons. Use the existing button variants, Radix keyboard behavior and Lucide icons. The reader uses Motion for brief transitions and respects reduced motion.
+- `src/data` holds framework-free logic (search, filters, ordering, journeys, map views, URL camera state) and editorial content: `atlas-data.js` has constants, Bible book order, confidence bands and the journeys; `place-context.js` has the place introductions.
+- `src/ui` holds MapLibre layers and theming, the renderer chunk that loads alongside the place data, and development-only audit tools.
 - Set colors, typography, spacing and timing in `src/styles/theme.css`. Shared control styles live in `src/styles/primitives.css` and feature styles alongside it. The map canvas, overlays and viewport layout remain in `src/styles.css`.
 
-### Interface checks
+## Testing
 
-`npm run typecheck` checks the TypeScript components and browser tests. `npm run format:check` checks formatting for those files and the component styles.
+The browser suite runs against the compiled app with local fixture tiles. It uses ports 5186 and 5187 and blocks external HTTPS requests, so it does not cover live cartography: review that in `npm run dev`. Install Playwright's browser with `npx playwright install chromium`, or set `CHROMIUM_PATH` to an existing Chromium executable.
 
-Run the browser suite against the compiled app and local tile fixtures with Chromium installed.
+Pull requests run **Check app**: `npm run check`, then the four `@smoke` browser tests (60-second limit) while the production image builds, then `nginx -t` and `npm run check:server` against the running container. Pushes to `main` run **Publish container**: `npm run check`, then push `ghcr.io/dinesjo/bible-map` tagged `latest`, `main` and `sha-<commit>`.
 
-```sh
-npx playwright install chromium
-npm run test:ui
-```
+Development-only tools, excluded from production builds:
 
-Set `CHROMIUM_PATH` to an existing Chromium executable to use that installation. The tests use ports 5186 and 5187 and block external HTTPS requests. Live cartography needs a separate visual check.
+- **Audits.** Open the dev server with `?audit`. **Alt+Shift+A** runs an axe accessibility scan (open dialogs and disclosures first), **Alt+Shift+M** checks map markers, labels and hit areas against the controls, **Alt+Shift+T** starts and stops a journey-motion recording, and **Alt+Shift+H** hides the results.
+- **Provider failures.** After `npm run build`, `npm run preview:fixtures` serves the atlas at `127.0.0.1:5178` and response controls at `http://127.0.0.1:5179/__fixtures`. The controls can hold or fail place data, the base style, Relief and Satellite. `BIBLE_MAP_FIXTURE_PORT` and `BIBLE_MAP_FIXTURE_CONTROL_PORT` change the ports. Map-label glyphs still load from OpenFreeMap.
 
-The **Check app** job runs four `@smoke` browser tests covering history, disclosures, phone focus and landscape layout. They reuse the build from `npm run check` and the Linux runner’s installed Chrome. Playwright runs one worker alongside the Docker build on the same runner. The browser command stops at the first failure and has a 60-second timeout. Both checks must pass. Run the full browser suite locally with `npm run test:ui`.
+## Data
 
-To reproduce the CI subset locally, run `npm run check` followed by `npm run test:ui:smoke`.
+`public/data/openbible-places.json` is generated from OpenBible commit `7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f` (snapshot of November 2021) under CC BY 4.0. Of its 1,342 ancient records, 1,309 resolve to a scored location with coordinates and are mapped; the other 33 are only counted in the file's source metadata. The import ranks candidate locations by OpenBible's final association score, which sets each marker and its confidence band.
 
-For a local accessibility scan, open the development URL with `?audit`, then press **Alt+Shift+A**. Press **Alt+Shift+H** to hide the results. Open each dialog or disclosure before scanning it. The axe-core audit panel is excluded from production builds; the normal app has no audit controls.
+CI never fetches upstream data. To change the data, edit `scripts/sync-openbible-data.mjs` and run `npm run import:openbible`. Moving to another OpenBible commit also means updating `OPENBIBLE_SOURCE_COMMIT` in `src/data/atlas-data.js`, the expected counts and snapshot date in the import script, the expected values at the top of `scripts/validate-atlas-data.mjs`, and the figures in this file and `NOTICE.md`.
 
-In the same development view, **Alt+Shift+M** checks projected map positions against the controls. The visible report includes atlas and journey markers, selected labels, hit-area probes, camera state, and control intersections. **Alt+Shift+T** starts a journey-motion recording; hide the panel, move between views, and press the shortcut again to inspect marker spacing across rendered frames. Review these reports alongside screenshots; they do not replace checking label placement or reading flows.
-
-To repeat delayed-response and provider-failure checks against the compiled app:
-
-```sh
-npm run build
-npm run preview:fixtures
-```
-
-Open the printed response-controls URL beside the test atlas. The controls can hold or fail place data, the base style, Relief, and Satellite requests. Uncheck Hold and apply to release a pending response. Startup scenarios need a reload; map-view scenarios can be changed while the atlas is open. For the inactive-provider regression, hold and fail Relief, select it and then Atlas, release the failed response, clear Fail, and select Relief again. It should make fresh requests and recover.
-
-The test atlas binds to `127.0.0.1:5178`, with response controls at `http://127.0.0.1:5179/__fixtures`. The separate control port remains reachable while map requests are held. `BIBLE_MAP_FIXTURE_PORT` changes the atlas port; the controls use the following port unless `BIBLE_MAP_FIXTURE_CONTROL_PORT` is set. These fixtures use synthetic flat tiles and the committed place data, with map-label glyphs still requested from OpenFreeMap. Use the normal development server for visual review of real cartography and imagery.
-
-The vector icon source is `public/favicon.svg`. To regenerate PNG and ICO variants with a separate local Sharp installation:
+The vector icon source is `public/favicon.svg`. To regenerate the PNG and ICO icons with a separate Sharp installation:
 
 ```sh
 npm install --prefix /tmp/bible-map-artwork --no-package-lock sharp
 SHARP_MODULE=/tmp/bible-map-artwork/node_modules/sharp node scripts/generate-icons.mjs
 ```
 
-## Data Import
+## Production
 
-Regenerate the committed OpenBible snapshot manually:
-
-```sh
-npm run import:openbible
-```
-
-CI does not fetch upstream data. `npm run check` runs the tests, validates the committed snapshot, and builds the app. Pull requests also build and start the production Docker image, then check its HTTP responses before merge. Main-branch pushes run validation again and publish the container.
-
-## Production Build
-
-```sh
-npm run check
-```
-
-Or run the steps separately:
-
-```sh
-npm run validate:data
-npm run build
-npm run preview
-```
-
-## Docker
+The `Dockerfile` runs `npm run check` in a Node 22 build stage and serves `dist/` with Nginx. `nginx/default.conf` gzips data, scripts and styles, caches fingerprinted `/assets/` files for a year, and revalidates every other file on each visit.
 
 ```sh
 docker build -t ghcr.io/dinesjo/bible-map:latest .
 docker run --rm -p 8080:80 ghcr.io/dinesjo/bible-map:latest
+npm run check:server   # with the matching build in dist/
 ```
 
-With the matching local build in `dist/` and that container running, verify the served files:
+`compose.yml` runs the published image on port 8080. To deploy a new `main` build on the server:
 
 ```sh
-npm run check:server
-```
-
-An optional URL argument selects another local preview, for example `npm run check:server -- http://127.0.0.1:5174`. This checks the entry, map renderer and worker, styles, data, fonts, icon, and manifest against the build, including MIME types, compression, cache revalidation, and missing-file responses.
-
-## Compose
-
-```sh
+docker compose pull
 docker compose up -d
 ```
-
-The container uses a Node build stage to produce static files in `dist/`, then serves them from an Nginx runtime image. `nginx/default.conf` enables gzip for the data, scripts, and styles. Fingerprinted assets are cached immutably; HTML, data, and other stable filenames revalidate on each visit.
