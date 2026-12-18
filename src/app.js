@@ -1470,7 +1470,6 @@ function setDetailTab(tab, place, visiblePlaces) {
   rememberDetailScroll(place.id, state.detailTab);
   const nextScrollTop = detailScrollPositions.get(detailScrollKey(place.id, tab)) || 0;
   state.detailTab = tab;
-  detailCard.dataset.tab = tab;
   selectedPlaceUrlActive = true;
   syncDocumentTitle();
   if (tab === "references" && state.referenceLimit < REFERENCE_PAGE_SIZE) {
@@ -1479,8 +1478,8 @@ function setDetailTab(tab, place, visiblePlaces) {
 
   renderDetails(place, visiblePlaces);
 
-  // Each tab starts at its beginning and retains its own reading position.
-  // Reusing the previous tab's offset can skip a new panel's controls entirely.
+  // Each reader view starts at its beginning and keeps its own reading position.
+  // Reusing the previous view's offset can skip the new view's controls entirely.
   detailCard.scrollTop = clamp(nextScrollTop, 0, Math.max(0, detailCard.scrollHeight - detailCard.clientHeight));
   syncDetailScrollState();
   requestAnimationFrame(syncDetailScrollState);
@@ -2454,7 +2453,6 @@ function readerPlace(place) {
 
 function renderDetails(place, visiblePlaces) {
   const shouldResetScroll = ensureDetailState(place);
-  detailCard.dataset.tab = state.detailTab;
   const route = getActiveRoute();
   if (!place) {
     const featured = [DEFAULT_SELECTED_PLACE_ID, "a112427", "a5feb15", "ae41ab4"]

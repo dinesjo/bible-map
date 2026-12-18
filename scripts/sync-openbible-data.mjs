@@ -98,12 +98,6 @@ function sortBooks(books) {
   });
 }
 
-function bookFromOsis(osis) {
-  if (typeof osis !== "string") return null;
-  const [osisBook] = osis.split(".");
-  return osisBookNames.get(osisBook) || osisBook || null;
-}
-
 function testamentFromBook(bookId) {
   const index = bookOrder.indexOf(bookId);
   if (index === -1) return null;
@@ -354,6 +348,8 @@ function summarizeCandidate(ancient, modernId, association, modernById, sourceBy
   };
 }
 
+// Rank candidates by OpenBible's final association score, not the earlier
+// identification-only score. The top candidate sets the marker and confidence band.
 function candidatesForAncient(ancient, modernById, sourceById) {
   return Object.entries(ancient.modern_associations || {})
     .map(([modernId, association]) => summarizeCandidate(ancient, modernId, association, modernById, sourceById))
@@ -397,6 +393,7 @@ function buildPlace(ancient, modernById, sourceById) {
   const references = referenceDetails.map((reference) => reference.readable);
   const books = sortBooks(new Set(referenceDetails.map((reference) => reference.bookId).filter(Boolean)));
   const referenceSummary = summarizeReferences(referenceDetails);
+  // These sources catalogue the whole place, not the selected candidate.
   const identificationSourceCount = ancient.identification_sources
     ? Object.keys(ancient.identification_sources).length
     : null;

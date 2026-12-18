@@ -50,7 +50,7 @@ Map rendering uses MapLibre GL JS under the BSD 3-Clause License.
 
 ## Interface fonts
 
-The interface self-hosts variable Lora and DM Sans from Fontsource under the SIL Open Font License 1.1. License texts are distributed in `public/fonts/Lora-OFL.txt` and `public/fonts/DM-Sans-OFL.txt`. The previous Newsreader and Source Sans 3 files remain available at their original URLs with their licenses in the same directory.
+The interface self-hosts variable Lora and DM Sans from Fontsource under the SIL Open Font License 1.1. License texts are distributed in `public/fonts/Lora-OFL.txt` and `public/fonts/DM-Sans-OFL.txt`.
 
 ## Artwork
 
