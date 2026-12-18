@@ -53,10 +53,12 @@ test.describe("Reader regressions", { tag: "@smoke" }, () => {
     await books.nth(2).locator("summary").click();
     await open("Back to overview");
     await open("About this location");
-    await page.getByText("Map sources").click();
+    await page.getByText("How confidence is calculated").click();
     await open("Back to overview");
     await open("About this location");
-    await expect(page.getByText("Coordinate precision")).toBeVisible();
+    await expect(
+      page.getByText("Mapped-location score in OpenBible"),
+    ).toBeVisible();
     await open("Back to overview");
     await open("All 955 references");
     await expect(books.first()).toHaveJSProperty("open", false);
@@ -65,7 +67,9 @@ test.describe("Reader regressions", { tag: "@smoke" }, () => {
     await open("About this location");
     await page.getByRole("button", { name: "Next visible place" }).click();
     await expect(page.locator("#detailPlaceTitle")).toHaveText("Egypt");
-    await expect(page.getByText("Coordinate precision")).toBeHidden();
+    await expect(
+      page.getByText("Mapped-location score in OpenBible"),
+    ).toBeHidden();
   });
 
   test("Phone focus follows the place reader and returns from the list", async ({

@@ -37,7 +37,6 @@ test("The reader keeps selection, keyboard navigation and deep links in sync", a
   await page
     .getByRole("button", { name: "About this location" })
     .press("Enter");
-  await page.getByText("Map sources").click();
   await expect(page.getByText("Coordinate precision")).toBeVisible();
   await page.getByRole("button", { name: "Next visible place" }).click();
   await expect(title).toHaveText("Egypt");
@@ -234,14 +233,22 @@ test("A single passage is readable directly from the phone overview", async ({
   await expect(summary).toHaveAttribute("aria-expanded", "false");
 });
 
-test("Short lists need no filters and historical places need no empty controls", async ({
+test("Short lists read in full on the overview and historical places need no empty controls", async ({
   page,
 }) => {
   await page.goto("/?place=aa8275b");
-  await page.getByRole("button", { name: "All 5 references" }).click();
   const panel = page.locator("#detailCard");
-  await expect(panel.locator("a")).toHaveCount(5);
-  await expect(panel.getByRole("searchbox")).toHaveCount(0);
+  await expect(panel.locator(".place-context a")).toHaveCount(5);
+  await expect(
+    panel.getByRole("button", { name: /All .* references/ }),
+  ).toHaveCount(0);
+  await page.goto("/?place=a6d9af3");
+  await expect(panel.locator(".place-context a")).toHaveCount(12);
+  await page.goto("/?place=a282dce");
+  await expect(panel.locator(".place-context a")).toHaveCount(2);
+  await expect(
+    panel.getByRole("button", { name: "All 13 references" }),
+  ).toBeVisible();
   await page.goto("/?place=a818a40");
   await expect(panel).toContainText("No verse references");
   await expect(

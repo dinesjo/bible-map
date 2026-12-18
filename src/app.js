@@ -2389,7 +2389,6 @@ function referenceResults(references) {
     .sort((a, b) => a.sort - b.sort);
   const visible = matches.slice(0, state.referenceLimit);
   return {
-    visible,
     filtered: matches.length,
     shown: visible.length,
     next: Math.min(REFERENCE_PAGE_SIZE, matches.length - visible.length),
@@ -2477,7 +2476,8 @@ function renderDetails(place, visiblePlaces) {
   const context = placeContext[place.id];
   const references = referenceDetailsForPlace(place);
   const featured = context?.references.map(label => references.find(ref => ref.readable === label)).filter(Boolean) || [];
-  const preview = references.length <= 3 ? references : featured.length ? featured : references.slice(0, 3);
+  // Short lists read in full on the overview. Longer ones lead with a few passages.
+  const preview = references.length <= 12 ? references : featured.length ? featured : references.slice(0, 3);
   const visibleIds = new Set(visiblePlaces.map(item => item.id));
   const order = route ? route.locations.map(placeById).filter(item => item && visibleIds.has(item.id)) : visiblePlaces;
   const index = order.findIndex(item => item.id === place.id);

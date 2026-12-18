@@ -25,7 +25,6 @@ export type ReferencesProps = {
   search: string;
   results?: {
     groups: Group[];
-    visible: Verse[];
     filtered: number;
     shown: number;
     next: number;
@@ -99,14 +98,6 @@ export function References({
     );
   if (!results) return null;
   const { filtered, shown, groups, multiple, next } = results;
-  if (total <= 12 && book === "all" && !search) {
-    return (
-      <section className="place-context">
-        <h3>{count(total, "reference")}</h3>
-        <Passages items={results.visible} />
-      </section>
-    );
-  }
   function load() {
     const keys = new Set(
       Array.from(

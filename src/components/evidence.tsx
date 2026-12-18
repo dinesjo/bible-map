@@ -83,7 +83,8 @@ export function Evidence({ data: d }: { data: EvidenceProps }) {
           )}
         </section>
       )}
-      <Disclosure title="Map sources">
+      <section className="detail-section">
+        <h3>Map sources</h3>
         <dl className="evidence-list">
           <div>
             <dt>Modern reference point</dt>
@@ -148,7 +149,7 @@ export function Evidence({ data: d }: { data: EvidenceProps }) {
         <p className="detail-source-note">
           Adapted from OpenBible.info Bible Geocoding Data, {d.license}.
         </p>
-      </Disclosure>
+      </section>
       <Disclosure title="How confidence is calculated">
         <p className="source-score">
           <strong>{d.sourceScore}</strong>
