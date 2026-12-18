@@ -1,5 +1,5 @@
 import { ArrowUpRight, ChevronDown } from "lucide-react";
-import { useRef, type CSSProperties, type Ref } from "react";
+import { useRef } from "react";
 import { Details } from "./ui/disclosure";
 import { Button } from "./ui/button";
 
@@ -14,16 +14,12 @@ type Book = { bookId: string; bookLabel: string; count: number };
 type Group = {
   testament: string;
   label: string;
-  count: number;
   books: (Book & {
-    chapters: Map<string, { chapter: number | null; references: Verse[] }>;
+    chapters: Map<string, Verse[]>;
   })[];
 };
 export type ReferencesProps = {
   total: number;
-  old: number;
-  recent: number;
-  books: Book[];
   ordered: Book[];
   book: string;
   search: string;
@@ -39,7 +35,6 @@ export type ReferencesProps = {
     value: string,
   ) => void;
   showMore: () => void;
-  selectBook: (book: string) => void;
 };
 export function count(n: number, unit: string) {
   return n.toLocaleString("en-US") + " " + unit + (n === 1 ? "" : "s");
@@ -85,55 +80,20 @@ export function Passages({
     </div>
   );
 }
-export function BookBars({
-  books,
-  selectBook,
-}: Pick<ReferencesProps, "books" | "selectBook">) {
-  const max = Math.max(1, ...books.map((b) => b.count));
-  return (
-    <div className="book-bars">
-      {books.map((b) => (
-        <button
-          key={b.bookId}
-          className="book-bar book-link"
-          style={
-            {
-              "--bar-width": Math.max(3, (b.count / max) * 100) + "%",
-            } as CSSProperties
-          }
-          onClick={() => selectBook(b.bookId)}
-        >
-          <span>{b.bookLabel}</span>
-          <strong>{b.count}</strong>
-          <span className="sr-only">
-            {b.count === 1 ? " reference" : " references"}. Show passages
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function References({
   total,
-  old,
-  recent,
-  books,
   ordered,
   book,
   search,
   results,
   setFilter,
   showMore,
-  selectBook,
-  bookSelect,
-}: ReferencesProps & { bookSelect: Ref<HTMLSelectElement> }) {
+}: ReferencesProps) {
   const list = useRef<HTMLDivElement>(null);
   if (!total)
     return (
       <div className="empty-state">
-        OpenBible supplies no verse references for this related historical
-        record. See Location for its mapped point and source.
+        No verse references are listed for this place.
       </div>
     );
   if (!results) return null;
@@ -158,37 +118,26 @@ export function References({
   }
   return (
     <>
-      <div
-        className="reference-summary-strip"
-        role="group"
-        aria-label="References by testament"
-      >
-        <span>
-          <strong>{old}</strong>
-          <small>Old Testament</small>
-        </span>
-        <span>
-          <strong>{recent}</strong>
-          <small>New Testament</small>
-        </span>
-      </div>
       <div className="reference-controls">
-        <label className="reference-book-select">
-          <span>Bible book</span>
-          <select
-            id="referenceBookSelect"
-            ref={bookSelect}
-            value={book}
-            onChange={(event) => setFilter("referenceBook", event.target.value)}
-          >
-            <option value="all">All books</option>
-            {ordered.map((b) => (
-              <option key={b.bookId} value={b.bookId}>
-                {b.bookLabel} ({b.count})
-              </option>
-            ))}
-          </select>
-        </label>
+        {ordered.length > 1 && (
+          <label className="reference-book-select">
+            <span>Bible book</span>
+            <select
+              id="referenceBookSelect"
+              value={book}
+              onChange={(event) =>
+                setFilter("referenceBook", event.target.value)
+              }
+            >
+              <option value="all">All books</option>
+              {ordered.map((b) => (
+                <option key={b.bookId} value={b.bookId}>
+                  {b.bookLabel} ({b.count})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="reference-search">
           <span>Find a passage</span>
           <input
@@ -203,24 +152,17 @@ export function References({
           />
         </label>
       </div>
-      <p className="detail-note reference-help">
-        Open a reference to read the passage in the ESV on Bible Gateway.
-      </p>
       <div className="reference-results" id="referenceResults" ref={list}>
         <p role="status" className="reference-result-count">
-          {filtered
-            ? "Showing " + shown + " of " + count(filtered, "reference") + "."
-            : "No references match. Try another book, chapter or verse."}
+          {!filtered
+            ? "No references match. Try another book, chapter or verse."
+            : next
+              ? "Showing " + shown + " of " + count(filtered, "reference")
+              : count(filtered, "reference")}
         </p>
         {groups.map((g) => (
           <section key={g.testament} className="reference-testament-group">
-            <h3 className={multiple ? "" : "sr-only"}>
-              {g.label}
-              <span>
-                {g.count}
-                {next ? " shown" : ""}
-              </span>
-            </h3>
+            <h3 className={multiple ? "" : "sr-only"}>{g.label}</h3>
             {g.books.map((b, i) => (
               <Details
                 key={b.bookId}
@@ -239,14 +181,9 @@ export function References({
                   <ChevronDown size={16} className="disclosure-icon" />
                 </summary>
                 <div className="reference-chapter-stack">
-                  {Array.from(b.chapters, ([key, c]) => (
+                  {Array.from(b.chapters, ([key, verses]) => (
                     <div key={key} className="reference-chapter">
-                      <span className="reference-chapter-label">
-                        {c.chapter
-                          ? b.bookLabel + " " + c.chapter
-                          : "Other verse references"}
-                      </span>
-                      <Passages compact items={c.references} />
+                      <Passages compact items={verses} />
                     </div>
                   ))}
                 </div>
@@ -267,16 +204,6 @@ export function References({
           </div>
         )}
       </div>
-      <Details
-        memoryKey="distribution"
-        className="detail-section reference-book-distribution"
-      >
-        <summary>
-          References by book<strong>{count(books.length, "book")}</strong>
-          <ChevronDown className="disclosure-icon" size={16} />
-        </summary>
-        <BookBars books={books} selectBook={selectBook} />
-      </Details>
     </>
   );
 }

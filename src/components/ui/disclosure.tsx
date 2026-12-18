@@ -11,8 +11,7 @@ import {
 type SavedDisclosure = { group: string; open: boolean };
 const Memory = createContext<Map<string, SavedDisclosure> | null>(null);
 
-// The reader keys this scope by place. Radix can unmount inactive tab panels
-// without keeping hundreds of hidden passage links in the document.
+// Keep disclosure state by place when a reader view unmounts.
 export function DisclosureScope({ children }: { children: ReactNode }) {
   const [memory] = useState(() => new Map<string, SavedDisclosure>());
   return <Memory.Provider value={memory}>{children}</Memory.Provider>;
@@ -32,7 +31,7 @@ export function Details({
 }: DetailsProps) {
   const memory = useContext(Memory);
   // Restore before the controller measures scroll height. Native toggles need
-  // no rerender. React calls the ref cleanup when this group leaves the tab.
+  // no rerender. React calls the ref cleanup when this group leaves the view.
   const restore = useCallback(
     (node: HTMLDetailsElement | null) => {
       if (!node) return;

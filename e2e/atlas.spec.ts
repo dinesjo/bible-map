@@ -16,20 +16,27 @@ test("The reader keeps selection, keyboard navigation and deep links in sync", a
   await expect(title).toHaveText("Jerusalem");
   await expect(page.locator(".maplibregl-canvas")).toBeVisible();
   await expect(page.locator("#mapViewSwitcher")).toBeEnabled();
-  await page.getByRole("tab", { name: "Overview" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "References" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  const all = page.getByRole("button", { name: "All 955 references" });
+  await expect(page.locator(".place-context a")).toHaveCount(3);
+  await all.press("Enter");
+  const back = page.getByRole("button", { name: "Back to overview" });
+  await expect(back).toBeFocused();
+  await expect(page).toHaveURL(/tab=references/);
   await page.locator("#referenceSearchInput").fill("Matt 20:18");
   await expect(page.locator("#referenceResults a")).toHaveCount(1);
   await page.locator("#referenceSearchInput").clear();
   await page.locator("#referenceShowMoreButton").click();
   await expect(page.locator("#referenceResults a")).toHaveCount(320);
   await expect(page.locator("#referenceResults a:focus")).toHaveCount(1);
-  await page.getByRole("tab", { name: "Location" }).click();
-  await page.getByText("How this location was chosen").click();
+  await back.press("Enter");
+  await expect(all).toBeFocused();
+  await all.press("Enter");
+  await expect(page.locator("#referenceResults a")).toHaveCount(320);
+  await expect(back).toBeInViewport();
+  await back.press("Enter");
+  await page
+    .getByRole("button", { name: "About this location" })
+    .press("Enter");
   await expect(page.getByText("Coordinate precision")).toBeVisible();
   await page.getByRole("button", { name: "Next visible place" }).click();
   await expect(title).toHaveText("Egypt");
@@ -37,10 +44,10 @@ test("The reader keeps selection, keyboard navigation and deep links in sync", a
   await expect(page).toHaveURL(/tab=evidence/);
   await page.reload();
   await expect(title).toHaveText("Egypt");
-  await expect(page.getByRole("tab", { name: "Location" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.getByText("Map sources")).toBeVisible();
+  await expect(page.locator("#detailCard")).not.toContainText("Mapped point");
+  await expect(page.locator("#detailCard")).not.toContainText("Coordinates");
+  await expect(page.locator(".place-identity")).not.toContainText("Ain Shams");
 });
 
 test("Search, filter, clear and follow a journey", async ({ page }) => {
@@ -80,7 +87,7 @@ test("The phone sheet and list remain usable without a map", async ({
   await page.goto("/");
   await page.locator(".index-entry").first().click();
   await expect(page.getByRole("dialog", { name: "Jerusalem" })).toBeVisible();
-  await page.getByRole("tab", { name: "References" }).click();
+  await page.getByRole("button", { name: "All 955 references" }).click();
   await page.locator("#referenceBookSelect").selectOption("Acts");
   await expect(page.locator(".reference-book")).toHaveCount(1);
   await page.locator("#mobilePlaceSummary").click();
@@ -164,15 +171,10 @@ test("Phone reader and source details pass automated accessibility checks", asyn
     });
     expect(failures).toEqual([]);
   }
-  const topBook = page.locator(".book-bar").first();
-  await topBook.scrollIntoViewIfNeeded();
   await scan();
-  await topBook.click();
-  await expect(page.locator("#referenceBookSelect")).toBeFocused();
-  await expect(page.getByRole("tab", { name: "References" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await page.getByRole("button", { name: "All 955 references" }).click();
+  await page.locator("#referenceBookSelect").selectOption("Acts");
+  await scan();
   await expect(page.locator(".reference-book")).toHaveCount(1);
   await page.locator("#mobilePlaceSummary").click();
   await page.locator("#aboutToggle").click();
@@ -207,4 +209,52 @@ test("Loading and failed data keep controls disabled until a successful retry", 
   await expect(page.locator("#detailPlaceTitle")).toHaveText("Jerusalem");
   await expect(page.locator("#searchInput")).toBeEnabled();
   await expect(page.locator("#routePickerButton")).toBeEnabled();
+});
+
+test("A single passage is readable directly from the phone overview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/?place=aea17b7");
+  const summary = page.locator("#mobilePlaceSummary");
+  await expect(summary).toContainText("High confidence · 1 verse");
+  await summary.click();
+  const panel = page.locator("#detailCard");
+  await expect(panel).toContainText("Abana");
+  await expect(panel).toContainText("Barada River");
+  await expect(panel.locator("a")).toHaveCount(1);
+  await expect(panel.locator("a")).toHaveAttribute(
+    "href",
+    /biblegateway.*2%20Kings%205%3A12/,
+  );
+  await expect(panel.getByRole("tab")).toHaveCount(0);
+  await expect(panel.locator("#detailFocusButton span")).toBeVisible();
+  await panel.getByRole("button", { name: "Show on map: Abana" }).click();
+  await expect(summary).toHaveAttribute("aria-expanded", "false");
+});
+
+test("Short lists read in full on the overview and historical places need no empty controls", async ({
+  page,
+}) => {
+  await page.goto("/?place=aa8275b");
+  const panel = page.locator("#detailCard");
+  await expect(panel.locator(".place-context a")).toHaveCount(5);
+  await expect(
+    panel.getByRole("button", { name: /All .* references/ }),
+  ).toHaveCount(0);
+  await page.goto("/?place=a6d9af3");
+  await expect(panel.locator(".place-context a")).toHaveCount(12);
+  await page.goto("/?place=a282dce");
+  await expect(panel.locator(".place-context a")).toHaveCount(2);
+  await expect(
+    panel.getByRole("button", { name: "All 13 references" }),
+  ).toBeVisible();
+  await page.goto("/?place=a818a40");
+  await expect(panel).toContainText("No verse references");
+  await expect(
+    panel.getByRole("button", { name: /All .* references/ }),
+  ).toHaveCount(0);
+  await expect(
+    panel.getByRole("button", { name: "About this location" }),
+  ).toBeVisible();
 });

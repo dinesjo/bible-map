@@ -1,23 +1,18 @@
-import * as Tabs from "@radix-ui/react-tabs";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Layers,
   LocateFixed,
   List,
   MapPin,
 } from "lucide-react";
-import { DisclosureScope } from "./ui/disclosure";
+import { Disclosure, DisclosureScope } from "./ui/disclosure";
 import { Reveal } from "./ui/reveal";
 import { Button } from "./ui/button";
-import { External } from "./ui/external-link";
 import { Evidence, Confidence, type EvidenceProps } from "./evidence";
 import {
-  BookBars,
   Passages,
   References,
   count,
@@ -26,12 +21,9 @@ import {
 import { useRef, type ComponentProps } from "react";
 import jerusalem from "../assets/jerusalem.webp";
 
-const tabs = {
-  overview: "Overview",
-  references: "References",
-  evidence: "Location",
-};
-export const detailTabs = Object.keys(tabs);
+// Keep the original URL values for shared reader links.
+export const detailTabs = ["overview", "references", "evidence"] as const;
+type ViewName = (typeof detailTabs)[number];
 type Place = { id: string; name: string };
 type Route = { id: string; title: string };
 type Journey = Route & {
@@ -49,12 +41,11 @@ type ReaderProps = {
     type: string;
     testaments: string;
   };
-  tab: keyof typeof tabs;
-  onTab: (value: string) => void;
+  tab: ViewName;
+  onTab: (value: ViewName) => void;
   illustration: boolean;
   context?: string;
   passages: ComponentProps<typeof Passages>["items"];
-  preview: ComponentProps<typeof Passages>["items"];
   evidence: EvidenceProps;
   references: ReferencesProps;
   journey?: Journey;
@@ -166,8 +157,7 @@ function Related({
   onRoute,
 }: Pick<ReaderProps, "related" | "onRoute">) {
   return related.length ? (
-    <section className="detail-section">
-      <h3>Journeys through here</h3>
+    <Disclosure title="Journeys through here">
       {related.map((r) => (
         <button
           key={r.id}
@@ -178,55 +168,8 @@ function Related({
           <ArrowRight size={16} />
         </button>
       ))}
-    </section>
+    </Disclosure>
   ) : null;
-}
-function Overview({ data: d }: { data: ReaderProps }) {
-  const { references: r, evidence } = d;
-  return (
-    <>
-      {d.context && (
-        <section className="place-context" aria-labelledby="placeContextTitle">
-          <h3 id="placeContextTitle">Biblical context</h3>
-          <p>{d.context}</p>
-          <Passages items={d.passages} />
-        </section>
-      )}
-      <section className="detail-section overview-location">
-        <h3>Location</h3>
-        <Confidence data={evidence} />
-        <Button variant="link" onClick={() => d.onTab("evidence")}>
-          {evidence.modernName === d.place.name
-            ? "Explore the identification"
-            : evidence.modernName}
-          <ArrowRight />
-        </Button>
-      </section>
-      {r.total > 0 && (
-        <section className="detail-section">
-          <div className="section-heading-row">
-            <h3>In Scripture</h3>
-            <small>Most references</small>
-          </div>
-          <BookBars books={r.books.slice(0, 5)} selectBook={r.selectBook} />
-          <Button variant="link" onClick={() => d.onTab("references")}>
-            Browse all references
-            <ArrowRight />
-          </Button>
-        </section>
-      )}
-      {d.preview.length > 0 && (
-        <section className="detail-section">
-          <h3>Bible verse references</h3>
-          <Passages compact items={d.preview} />
-        </section>
-      )}
-      {!d.journey && <Related {...d} />}
-      <section className="detail-section">
-        <External href={evidence.source}>Source record</External>
-      </section>
-    </>
-  );
 }
 function Navigation({
   place,
@@ -241,29 +184,31 @@ function Navigation({
   const noun = journey ? "journey stop" : "visible place";
   return (
     <footer className="reader-footer">
-      <nav aria-label={"Browse " + noun + "s"}>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={"Previous " + noun}
-          title={previous?.name}
-          disabled={!previous}
-          onClick={() => previous && onPlace(previous.id)}
-        >
-          <ChevronLeft />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={"Next " + noun}
-          title={next?.name}
-          disabled={!next}
-          onClick={() => next && onPlace(next.id)}
-        >
-          <ChevronRight />
-        </Button>
-        <span>{position}</span>
-      </nav>
+      {(previous || next) && (
+        <nav aria-label={"Browse " + noun + "s"}>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={"Previous " + noun}
+            title={previous?.name}
+            disabled={!previous}
+            onClick={() => previous && onPlace(previous.id)}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={"Next " + noun}
+            title={next?.name}
+            disabled={!next}
+            onClick={() => next && onPlace(next.id)}
+          >
+            <ChevronRight />
+          </Button>
+          {journey && <span>{position}</span>}
+        </nav>
+      )}
       <Button
         id="detailFocusButton"
         aria-label={
@@ -280,26 +225,38 @@ function Navigation({
 export function Reader(props: ReaderProps) {
   const { tab, place: p, journey, illustration, references: r } = props;
   const title = useRef<HTMLHeadingElement>(null);
-  const selectedTab = useRef<HTMLButtonElement>(null);
-  const bookSelect = useRef<HTMLSelectElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const references = useRef<HTMLButtonElement>(null);
+  const location = useRef<HTMLButtonElement>(null);
 
-  // The controller commits synchronously. Keep focus decisions here alongside
-  // the controls so the controller doesn't need selectors for React internals.
-  function openTab(value: string) {
+  // The controller commits synchronously and restores each view's scroll.
+  function openView(value: ViewName) {
     props.onTab(value);
-    selectedTab.current?.focus({ preventScroll: true });
+    if (value !== "overview") {
+      back.current?.focus({ preventScroll: true });
+    } else {
+      const trigger = tab === "references" ? references : location;
+      (trigger.current ?? title.current)?.focus();
+    }
   }
   function openPlace(id: string) {
     props.onPlace(id);
     title.current?.focus({ preventScroll: true });
   }
-  function selectBook(id: string) {
-    r.selectBook(id);
-    bookSelect.current?.focus({ preventScroll: true });
-  }
   return (
     <>
-      <Tabs.Root value={tab} onValueChange={props.onTab} className="reader">
+      <div className="reader">
+        {tab !== "overview" && (
+          <div className="reader-back">
+            <Button
+              ref={back}
+              variant="link"
+              onClick={() => openView("overview")}
+            >
+              <ArrowLeft /> Back to overview
+            </Button>
+          </div>
+        )}
         {illustration && tab === "overview" && !journey && (
           <img
             className="place-illustration"
@@ -324,77 +281,56 @@ export function Reader(props: ReaderProps) {
             {p.name}
           </h2>
           {p.variant && <span className="detail-variant">{p.variant}</span>}
-          {r.total ? (
-            <div
-              className="place-numbers"
-              role="group"
-              aria-label="Scripture at a glance"
-            >
-              <Button
-                variant="ghost"
-                size="compact"
-                onClick={() => openTab("references")}
-              >
-                <BookOpen />
-                {count(r.total, "verse")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="compact"
-                onClick={() => openTab("references")}
-              >
-                <Layers />
-                {count(r.books.length, "book")}
-              </Button>
-            </div>
-          ) : (
-            <p className="detail-summary">
-              A related historical place with no verse references in this
-              record.
-            </p>
+          {tab !== "references" && (
+            <Confidence data={props.evidence} placeName={p.name} />
           )}
         </div>
-        <Tabs.List loop className="detail-tabs" aria-label="Place details">
-          {Object.entries(tabs).map(([id, label]) => (
-            <Tabs.Trigger
-              className="detail-tab"
-              key={id}
-              ref={id === tab ? selectedTab : undefined}
-              value={id}
-            >
-              {label}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
         {journey && <Guide journey={journey} place={p} onPlace={openPlace} />}
         <DisclosureScope key={p.id}>
-          {detailTabs.map((id) => (
-            <Tabs.Content key={id} className="detail-tab-panel" value={id}>
-              <Reveal>
-                {id === "overview" ? (
-                  <Overview
-                    data={{
-                      ...props,
-                      onTab: openTab,
-                      references: { ...r, selectBook },
-                    }}
-                  />
-                ) : id === "references" ? (
-                  <References
-                    {...r}
-                    selectBook={selectBook}
-                    bookSelect={bookSelect}
-                  />
-                ) : (
-                  <Evidence data={props.evidence}>
-                    <Related {...props} />
-                  </Evidence>
-                )}
-              </Reveal>
-            </Tabs.Content>
-          ))}
+          <Reveal key={tab}>
+            {tab === "overview" ? (
+              <>
+                <section className="place-context">
+                  {props.context && <p>{props.context}</p>}
+                  {r.total ? (
+                    <>
+                      <h3>In Scripture</h3>
+                      <Passages items={props.passages} />
+                      {r.total > props.passages.length && (
+                        <Button
+                          ref={references}
+                          variant="link"
+                          onClick={() => openView("references")}
+                        >
+                          All {count(r.total, "reference")} <ArrowRight />
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <p className="detail-note">
+                      No verse references are listed for this place.
+                    </p>
+                  )}
+                </section>
+                <div className="reader-more">
+                  <Button
+                    ref={location}
+                    variant="link"
+                    onClick={() => openView("evidence")}
+                  >
+                    About this location <ChevronRight />
+                  </Button>
+                  {!journey && <Related {...props} />}
+                </div>
+              </>
+            ) : tab === "references" ? (
+              <References {...r} />
+            ) : (
+              <Evidence data={props.evidence} />
+            )}
+          </Reveal>
         </DisclosureScope>
-      </Tabs.Root>
+      </div>
       <Navigation {...props} onPlace={openPlace} />
     </>
   );

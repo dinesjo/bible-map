@@ -22,7 +22,7 @@ test.describe("Reader regressions", { tag: "@smoke" }, () => {
     const title = page.locator("#detailPlaceTitle");
     const book = page.locator("#referenceBookSelect");
     const search = page.locator("#referenceSearchInput");
-    await page.getByRole("tab", { name: "References" }).click();
+    await page.getByRole("button", { name: "All 955 references" }).click();
     await book.selectOption("Acts");
     await search.fill("Acts 1");
     await page.getByRole("button", { name: "Next visible place" }).click();
@@ -39,28 +39,37 @@ test.describe("Reader regressions", { tag: "@smoke" }, () => {
     await expect(search).toHaveValue("");
   });
 
-  test("Switching tabs preserves open and closed groups only for the current place", async ({
+  test("Switching views preserves open and closed groups only for the current place", async ({
     page,
   }) => {
     await page.goto("/");
-    const tab = (name: string) => page.getByRole("tab", { name }).click();
-    await page.getByRole("button", { name: "955 verses", exact: true }).click();
-    await expect(page.getByRole("tab", { name: "References" })).toBeFocused();
+    const open = (name: string) => page.getByRole("button", { name }).click();
+    await open("All 955 references");
+    await expect(
+      page.getByRole("button", { name: "Back to overview" }),
+    ).toBeFocused();
     const books = page.locator(".reference-book");
     await books.first().locator("summary").click();
     await books.nth(2).locator("summary").click();
-    await tab("Location");
-    await page.getByText("How this location was chosen").click();
-    await tab("Overview");
-    await tab("Location");
-    await expect(page.getByText("Coordinate precision")).toBeVisible();
-    await tab("References");
+    await open("Back to overview");
+    await open("About this location");
+    await page.getByText("How confidence is calculated").click();
+    await open("Back to overview");
+    await open("About this location");
+    await expect(
+      page.getByText("Mapped-location score in OpenBible"),
+    ).toBeVisible();
+    await open("Back to overview");
+    await open("All 955 references");
     await expect(books.first()).toHaveJSProperty("open", false);
     await expect(books.nth(2)).toHaveJSProperty("open", true);
-    await tab("Location");
+    await open("Back to overview");
+    await open("About this location");
     await page.getByRole("button", { name: "Next visible place" }).click();
     await expect(page.locator("#detailPlaceTitle")).toHaveText("Egypt");
-    await expect(page.getByText("Coordinate precision")).toBeHidden();
+    await expect(
+      page.getByText("Mapped-location score in OpenBible"),
+    ).toBeHidden();
   });
 
   test("Phone focus follows the place reader and returns from the list", async ({

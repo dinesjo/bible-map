@@ -1,21 +1,14 @@
 import { CircleCheck, CircleHelp } from "lucide-react";
-import type { ReactNode } from "react";
 import { External } from "./ui/external-link";
 import { Disclosure } from "./ui/disclosure";
-import { count } from "./references";
 
 export type EvidenceProps = {
   modernName: string;
   confidence: string;
   level: string;
   note: string;
-  role: { title: string; detail: string };
-  coordinates: string;
   description: string;
-  chain: string;
-  score?: number;
   precision: string;
-  estimate?: string;
   coordinateSource?: {
     provider?: string;
     recordUrl?: string;
@@ -33,7 +26,13 @@ export type EvidenceProps = {
   modern?: string;
   wikidata?: { id: string; url: string };
 };
-export function Confidence({ data }: { data: EvidenceProps }) {
+export function Confidence({
+  data,
+  placeName,
+}: {
+  data: EvidenceProps;
+  placeName: string;
+}) {
   const Icon = data.level === "high" ? CircleCheck : CircleHelp;
   return (
     <>
@@ -41,76 +40,62 @@ export function Confidence({ data }: { data: EvidenceProps }) {
         <Icon size={19} />
         {data.confidence} location confidence
       </div>
-      <p className="detail-note">{data.note}</p>
+      {data.candidates > 1 ? (
+        <p className="detail-note">
+          {data.description} · One of {data.candidates} proposed locations
+        </p>
+      ) : (
+        data.description !== placeName && (
+          <p className="detail-note">Proposed location · {data.description}</p>
+        )
+      )}
+      {data.note && <p className="detail-note">{data.note}</p>}
     </>
   );
 }
-export function Evidence({
-  data: d,
-  children,
-}: {
-  data: EvidenceProps;
-  children: ReactNode;
-}) {
+export function Evidence({ data: d }: { data: EvidenceProps }) {
   const source = d.coordinateSource;
   const href = source?.recordUrl || source?.providerUrl;
   const provider = source?.provider || "Coordinate source";
   return (
     <>
-      <section className="location-card" aria-label="Mapped identification">
-        <p className="location-card-label">Modern identification</p>
-        <h3>{d.modernName}</h3>
-        <Confidence data={d} />
-        <dl className="location-facts">
-          <div>
-            <dt>Map point</dt>
-            <dd>{d.role.title}</dd>
-          </div>
-          <div>
-            <dt>Coordinates</dt>
-            <dd>{d.coordinates}</dd>
-          </div>
-        </dl>
-      </section>
+      <p className="detail-note">
+        <External inline href={d.source}>
+          OpenBible
+        </External>{" "}
+        {d.candidates > 1
+          ? "ranks this location highest among the proposed sites."
+          : "is the source for this location."}
+      </p>
       {d.alternatives.length > 0 && (
         <section className="detail-section">
-          <div className="section-heading-row">
-            <h3>Other proposals</h3>
-            <small>{count(d.candidates, "candidate")} in source</small>
-          </div>
+          <h3>Other proposed locations</h3>
           <ul className="alternative-list">
             {d.alternatives.map((a, i) => (
               <li key={i}>
                 <strong>{a.name}</strong>
-                <span>{a.confidence} location confidence</span>
+                <span>{a.confidence} confidence</span>
               </li>
             ))}
           </ul>
           {d.candidates > d.alternatives.length + 1 && (
-            <p className="detail-note">
-              Showing {d.alternatives.length} of {d.candidates - 1} other
-              candidates. The source record has the full list.
-            </p>
+            <p className="detail-note">See OpenBible for the full list.</p>
           )}
         </section>
       )}
-      <Disclosure title="How this location was chosen">
-        <p className="detail-note">{d.description}</p>
+      <section className="detail-section">
+        <h3>Map sources</h3>
         <dl className="evidence-list">
           <div>
-            <dt>Identification chain</dt>
+            <dt>Modern reference point</dt>
             <dd>
-              {d.chain}
-              {Number.isFinite(d.score) && (
-                <small>Identification score {d.score}</small>
+              {d.modern ? (
+                <External inline href={d.modern}>
+                  {d.modernName}
+                </External>
+              ) : (
+                d.modernName
               )}
-            </dd>
-          </div>
-          <div>
-            <dt>Map point role</dt>
-            <dd>
-              {d.role.title}
-              <small>{d.role.detail}</small>
             </dd>
           </div>
           <div>
@@ -118,9 +103,8 @@ export function Evidence({
             <dd>
               {d.precision}
               <small>
-                {d.estimate && "OpenBible estimate: " + d.estimate + ". "}This
-                describes the modern reference coordinate, not certainty that
-                the biblical place belongs here.
+                This describes the modern reference point. The biblical
+                identification has its own confidence rating.
               </small>
             </dd>
           </div>
@@ -130,7 +114,9 @@ export function Evidence({
               {source ? (
                 <>
                   {href ? (
-                    <External href={href}>{provider}</External>
+                    <External inline href={href}>
+                      {provider}
+                    </External>
                   ) : (
                     provider
                   )}
@@ -155,8 +141,16 @@ export function Evidence({
               </section>
             ),
         )}
-      </Disclosure>
-      <Disclosure title="Confidence & source scoring">
+        {d.wikidata && (
+          <External inline href={d.wikidata.url}>
+            Wikidata
+          </External>
+        )}
+        <p className="detail-source-note">
+          Adapted from OpenBible.info Bible Geocoding Data, {d.license}.
+        </p>
+      </section>
+      <Disclosure title="How confidence is calculated">
         <p className="source-score">
           <strong>{d.sourceScore}</strong>
           <span>Mapped-location score in OpenBible</span>
@@ -178,24 +172,6 @@ export function Evidence({
           </ul>
         )}
       </Disclosure>
-      {children}
-      <section className="detail-section">
-        <h3>OpenBible and related links</h3>
-        <div className="source-link-row">
-          <External href={d.source}>OpenBible ancient place</External>
-          {d.modern && (
-            <External href={d.modern}>OpenBible modern location</External>
-          )}
-          {d.wikidata && (
-            <External href={d.wikidata.url}>Wikidata {d.wikidata.id}</External>
-          )}
-        </div>
-        <p className="detail-source-note">
-          Place data imported from OpenBible.info Bible Geocoding Data,{" "}
-          {d.license}. Markup has been stripped and the record has been reshaped
-          for this app.
-        </p>
-      </section>
     </>
   );
 }

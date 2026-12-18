@@ -27,7 +27,7 @@ The map uses MapLibre 6 and requires WebGL2. If the renderer or style fails, the
 
 - `src/app.js` owns atlas selection, filters, the URL, browser history and MapLibre. It passes display data and callbacks to React components in `src/components`. Keep shareable state in the controller.
 - `src/components/mount.tsx` attaches a React root to each stable host. The controller can move a host between the desktop panel and phone sheet. Rendering commits synchronously so the controller can measure the panel and restore its scroll position.
-- The reader owns its focus targets and native disclosure state. `DisclosureScope` remembers expanded sections across tab switches and resets on a place change. Book and passage filters live in browser history so Back and Forward can restore them.
+- The reader owns its focus targets and native disclosure state. `DisclosureScope` remembers expanded sections across reader views and resets on a place change. Book and passage filters live in browser history so Back and Forward can restore them.
 - Extend the shared controls in `src/components/ui` before adding feature-specific buttons. Use the existing button variants, Radix keyboard behavior and Lucide icons. The reader uses Motion for brief transitions and respects reduced motion.
 - Set colors, typography, spacing and timing in `src/styles/theme.css`. Shared control styles live in `src/styles/primitives.css` and feature styles alongside it. The map canvas, overlays and viewport layout remain in `src/styles.css`.
 
