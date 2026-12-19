@@ -58,4 +58,4 @@ The Jerusalem panorama is an AI-generated decorative illustration of the modern 
 
 ## Editorial notes and passage links
 
-The short biblical-context introductions and journey descriptions are editorial guides authored for Bible Map. Their passage links open the English Standard Version on Bible Gateway. No ESV passage text is bundled with the application.
+The short biblical-context introductions and journey descriptions are editorial guides authored for Bible Map. Passage links open the [English Standard Version](https://www.biblegateway.com/versions/English-Standard-Version-ESV-Bible/) or [Svenska Folkbibeln 2015](https://www.biblegateway.com/versions/Svenska-Folkbibeln-2015-SFB15-Bible/) on Bible Gateway. Swedish names and reference numbers were checked against [Svenska Folkbibeln 2015 and its notes](https://ebible.org/find/details.php?id=swef). Selected names also draw on [Bibel 2000](https://www.bibeln.se/) and Swedish historical reference works. The introductions and explanatory notes are original editorial text. No Bible translation text is bundled.

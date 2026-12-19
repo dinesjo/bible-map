@@ -1,3 +1,4 @@
+import { useLocale } from "./mount";
 import { List, MapPinOff, RefreshCw } from "lucide-react";
 import { Button } from "./ui/button";
 import { PlaceRow, type Entry } from "./place-list";
@@ -28,16 +29,20 @@ export function PlaceIndex({
   select,
   reset,
 }: IndexProps) {
+  const { t, number } = useLocale();
   return (
-    <section className="place-index" aria-label="Place index">
+    <section
+      className="place-index"
+      aria-label={t("Place index", "Platsregister")}
+    >
       <div className="index-notice">
         <MapPinOff size={18} />
         <span role="status">
           {pending
-            ? "The map is still loading"
+            ? t("The map is still loading", "Kartan laddas fortfarande")
             : hasData
-              ? "Map unavailable"
-              : "Place data unavailable"}
+              ? t("Map unavailable", "Kartan är inte tillgänglig")
+              : t("Place data unavailable", "Platsdata är inte tillgängliga")}
         </span>
         <Button
           variant="link"
@@ -46,13 +51,13 @@ export function PlaceIndex({
           onClick={retry}
         >
           <RefreshCw />
-          Retry
+          {t("Retry", "Försök igen")}
         </Button>
       </div>
       {hasData && (
         <>
           <div className="index-heading">
-            <h2>{journey ? "Stops" : "Places"}</h2>
+            <h2>{journey ? t("Stops", "Stopp") : t("Places", "Platser")}</h2>
             <Button
               variant="outline"
               size="compact"
@@ -60,7 +65,7 @@ export function PlaceIndex({
               id="fallbackPlacesButton"
             >
               <List />
-              Browse all ({total.toLocaleString("en-US")})
+              {t("Browse all", "Visa alla")} ({number(total)})
             </Button>
           </div>
           {entries.length ? (
@@ -79,15 +84,21 @@ export function PlaceIndex({
             </ol>
           ) : (
             <>
-              <p>No places match your search and filters.</p>
+              <p>
+                {t(
+                  "No places match your search and filters.",
+                  "Inga platser matchar sökningen och filtren.",
+                )}
+              </p>
               <Button variant="outline" onClick={reset}>
-                Reset search & filters
+                {t("Reset search & filters", "Återställ sökning och filter")}
               </Button>
             </>
           )}
           {entries.length < total && (
             <Button className="index-more" variant="outline" onClick={browse}>
-              <List /> Browse all {total.toLocaleString("en-US")} places
+              <List /> {t("Browse all", "Visa alla")} {number(total)}{" "}
+              {t("places", "platser")}
             </Button>
           )}
         </>

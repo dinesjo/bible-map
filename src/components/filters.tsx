@@ -1,3 +1,4 @@
+import { useLocale } from "./mount";
 import { ChevronDown } from "lucide-react";
 import { Choice, type Option } from "./ui/choice";
 type Field = "testament" | "book" | "confidence" | "type";
@@ -7,6 +8,7 @@ type Props = {
   onChange: (field: Field, value: string) => void;
 };
 export function Filters({ selected, options, onChange }: Props) {
+  const { t } = useLocale();
   const choice = (field: Field, label: string) => (
     <Choice
       label={label}
@@ -24,7 +26,9 @@ export function Filters({ selected, options, onChange }: Props) {
       </section>
       <section className="group-block book-filter-block">
         <h3>
-          <label htmlFor="globalBookFilter">Bible book</label>
+          <label htmlFor="globalBookFilter">
+            {t("Bible book", "Bibelbok")}
+          </label>
         </h3>
         <div className="book-row">
           <select
@@ -41,22 +45,31 @@ export function Filters({ selected, options, onChange }: Props) {
           </select>
         </div>
         <p className="filter-hint">
-          Counts include the current view, search, and other filters.
+          {t(
+            "Counts include the current view, search, and other filters.",
+            "Antalen tar hänsyn till aktuell vy, sökning och övriga filter.",
+          )}
         </p>
       </section>
       <section className="group-block">
-        <h3>Confidence</h3>
-        {choice("confidence", "Location confidence")}
+        <h3>{t("Confidence", "Säkerhet")}</h3>
+        {choice(
+          "confidence",
+          t("Location confidence", "Säkerhet i identifieringen"),
+        )}
         <p className="filter-hint">
-          Confidence describes the identification, not the marker’s exactness.
+          {t(
+            "Confidence describes the identification, not the marker’s exactness.",
+            "Bedömningen avser hur säkert platsen har identifierats. Markörens precision anges separat.",
+          )}
         </p>
       </section>
       <details className="filter-more">
         <summary>
-          Place types
+          {t("Place types", "Platstyper")}
           <ChevronDown className="disclosure-icon" size={18} />
         </summary>
-        {choice("type", "Place types")}
+        {choice("type", t("Place types", "Platstyper"))}
       </details>
     </>
   );
@@ -71,11 +84,14 @@ export function ActiveFilters({
   summary: string;
   reset: () => void;
 }) {
+  const { t } = useLocale();
   if (!tokens.length)
     return <span className="filter-summary-label">{summary}</span>;
   return (
     <>
-      <span className="filter-summary-label is-filtered">Filtered</span>
+      <span className="filter-summary-label is-filtered">
+        {t("Filtered", "Filtrerat")}
+      </span>
       {tokens.slice(0, 3).map((token, i) => (
         <span className="tag" key={i}>
           {token}
@@ -84,7 +100,7 @@ export function ActiveFilters({
       {tokens.length > 3 && <span className="tag">+{tokens.length - 3}</span>}
       <span className="status-pill">{summary}</span>
       <button className="filter-reset-pill" type="button" onClick={reset}>
-        Reset
+        {t("Reset", "Återställ")}
       </button>
     </>
   );

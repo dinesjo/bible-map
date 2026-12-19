@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Bible Map is a static, English-first atlas of biblical places: a Vite app with a JavaScript controller (`src/app.js`), React and TypeScript components (`src/components`), MapLibre and a generated OpenBible data file. There is no backend. It runs as a quiet beta; treat it as an MVP candidate until the launch bar below is met.
+Bible Map is a static atlas of biblical places in English and Swedish. It is a Vite app with a JavaScript controller (`src/app.js`), React and TypeScript components (`src/components`), MapLibre and a generated OpenBible data file. There is no backend. It runs as a quiet beta; treat it as an MVP candidate until the launch bar below is met.
 
 `README.md` documents the architecture, every npm script, testing, data import and deployment. Read it before larger changes, and keep it accurate when you change any of those.
 
@@ -12,7 +12,7 @@ Bible Map is a static, English-first atlas of biblical places: a Vite app with a
 
 ## Rules
 
-- Keep public UI and copy in English.
+- Keep English fully supported. Localize shared controls in English and Swedish. Swedish editorial coverage starts with Jesus i Galileen and follows Svenska Folkbibeln 2015. Use English fallbacks for untranslated content and label ESV links when Swedish numbering is unverified.
 - Keep the app static unless there is a clear reason for a backend.
 - Keep shareable state in the controller. Components receive display data and callbacks; the controller owns the URL and browser history.
 - Never hand-edit `public/data/openbible-places.json`. Change `scripts/sync-openbible-data.mjs` and rerun `npm run import:openbible`, which needs network access. CI never fetches upstream data.

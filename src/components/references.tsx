@@ -1,9 +1,12 @@
+import { useLocale } from "./mount";
+import { passageLink } from "../locales/locale.js";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { useRef } from "react";
 import { Details } from "./ui/disclosure";
 import { Button } from "./ui/button";
 
 type Verse = {
+  bookId: string;
   osis: string;
   readable: string;
   bookLabel: string;
@@ -36,9 +39,6 @@ export type ReferencesProps = {
   ) => void;
   showMore: () => void;
 };
-export function count(n: number, unit: string) {
-  return n.toLocaleString("en-US") + " " + unit + (n === 1 ? "" : "s");
-}
 export function Passages({
   items,
   compact = false,
@@ -46,32 +46,35 @@ export function Passages({
   items: Verse[];
   compact?: boolean;
 }) {
+  const { language, sv, t } = useLocale();
   return (
     <div className={compact ? "reference-chip-grid" : "reference-line"}>
       {items.map((v) => {
-        const passage =
-          v.bookLabel && v.chapter && v.verse
-            ? v.bookLabel + " " + v.chapter + ":" + v.verse
-            : v.readable;
+        const { label, href, version } = passageLink(v, language);
         const key = v.osis || v.readable;
         return (
           <Button asChild size="compact" variant="passage" key={key}>
             <a
               data-reference-key={key}
-              href={
-                "https://www.biblegateway.com/passage/?search=" +
-                encodeURIComponent(passage) +
-                "&version=ESV"
-              }
+              href={href}
               target="_blank"
               rel="noreferrer"
-              title="Read in the ESV on Bible Gateway"
+              title={t(
+                "Read in the ESV on Bible Gateway",
+                "Läs i " + version + " på Bible Gateway",
+              )}
             >
-              {v.readable}
+              {label}
+              {sv && version === "ESV" && (
+                <small aria-hidden="true"> ESV</small>
+              )}
               {!compact && <ArrowUpRight />}
               <span className="sr-only">
                 {" "}
-                — ESV on Bible Gateway, opens in a new tab
+                {t(
+                  "— ESV on Bible Gateway, opens in a new tab",
+                  "— " + version + " på Bible Gateway, öppnas i en ny flik",
+                )}
               </span>
             </a>
           </Button>
@@ -89,11 +92,15 @@ export function References({
   setFilter,
   showMore,
 }: ReferencesProps) {
+  const { t, count } = useLocale();
   const list = useRef<HTMLDivElement>(null);
   if (!total)
     return (
       <div className="empty-state">
-        No verse references are listed for this place.
+        {t(
+          "No verse references are listed for this place.",
+          "Det finns inga bibelställen för den här platsen.",
+        )}
       </div>
     );
   if (!results) return null;
@@ -121,7 +128,7 @@ export function References({
       <div className="reference-controls">
         {ordered.length > 1 && (
           <label className="reference-book-select">
-            <span>Bible book</span>
+            <span>{t("Bible book", "Bibelbok")}</span>
             <select
               id="referenceBookSelect"
               value={book}
@@ -129,7 +136,7 @@ export function References({
                 setFilter("referenceBook", event.target.value)
               }
             >
-              <option value="all">All books</option>
+              <option value="all">{t("All books", "Alla böcker")}</option>
               {ordered.map((b) => (
                 <option key={b.bookId} value={b.bookId}>
                   {b.bookLabel} ({b.count})
@@ -139,12 +146,12 @@ export function References({
           </label>
         )}
         <label className="reference-search">
-          <span>Find a passage</span>
+          <span>{t("Find a passage", "Sök bibelställe")}</span>
           <input
             id="referenceSearchInput"
             type="search"
             value={search}
-            placeholder="John 4:5"
+            placeholder={t("John 4:5", "Joh 4:5")}
             autoComplete="off"
             onChange={(event) =>
               setFilter("referenceSearch", event.target.value)
@@ -155,9 +162,15 @@ export function References({
       <div className="reference-results" id="referenceResults" ref={list}>
         <p role="status" className="reference-result-count">
           {!filtered
-            ? "No references match. Try another book, chapter or verse."
+            ? t(
+                "No references match. Try another book, chapter or verse.",
+                "Inga träffar. Prova en annan bok, ett annat kapitel eller en annan vers.",
+              )
             : next
-              ? "Showing " + shown + " of " + count(filtered, "reference")
+              ? t("Showing ", "Visar ") +
+                shown +
+                t(" of ", " av ") +
+                count(filtered, "reference")
               : count(filtered, "reference")}
         </p>
         {groups.map((g) => (
@@ -176,7 +189,7 @@ export function References({
                   <span>{b.bookLabel}</span>
                   <strong>
                     {count(b.count, "verse")}
-                    {next ? " shown" : ""}
+                    {next ? t(" shown", " i listan") : ""}
                   </strong>
                   <ChevronDown size={16} className="disclosure-icon" />
                 </summary>
@@ -193,13 +206,15 @@ export function References({
         ))}
         {next > 0 && (
           <div className="reference-load-row">
-            <span>{filtered - shown} more references</span>
+            <span>
+              {filtered - shown} {t("more references", "fler bibelställen")}
+            </span>
             <Button
               variant="outline"
               id="referenceShowMoreButton"
               onClick={load}
             >
-              Load next {next}
+              {t("Load next", "Visa nästa")} {next}
             </Button>
           </div>
         )}

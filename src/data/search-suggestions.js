@@ -33,8 +33,12 @@ export function suggestPlaceNames(places, query, limit = 3) {
     (place.searchIndex || []).forEach((entry) => {
       if (entry.kind !== "name" && entry.kind !== "alias") return;
       const candidate = normalizeSearchText(entry.value);
-      if (Math.abs(candidate.length - normalized.length) > maxDistance) return;
-      const distance = editDistance(normalized, candidate);
+      const forms = entry.kind === "name" && entry.normalizedValues ? entry.normalizedValues : [candidate];
+      let distance = Infinity;
+      for (const form of forms) {
+        if (Math.abs(form.length - normalized.length) > maxDistance) continue;
+        distance = Math.min(distance, editDistance(normalized, form));
+      }
       if (!distance) hasExactName = true;
       if (!distance || distance > maxDistance || distance / normalized.length > .25) return;
       const suggestion = { label: entry.value, distance, priority: entry.kind === "name" ? 0 : 1, references: place.verseCount || 0 };

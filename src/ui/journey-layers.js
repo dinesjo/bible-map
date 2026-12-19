@@ -16,7 +16,11 @@ const lineWidth = 3.4;
 const outlineWidth = 6;
 const dashLength = 3;
 
-export function journeyLayers() {
+export function journeyGroupLabel(language) {
+  return ["format", ["to-string", count], {}, language === "sv" ? "\nstopp" : "\nstops", { "font-scale": .65 }];
+}
+
+export function journeyLayers(language = "en") {
   const layers = [
     {
       id: "story-route-line-outline", type: "line", source: JOURNEY_LINE_SOURCE,
@@ -53,7 +57,7 @@ export function journeyLayers() {
     {
       id: "story-route-group-count", type: "symbol", source: JOURNEY_STOP_SOURCE, filter: group,
       layout: {
-        "text-field": ["format", ["to-string", count], {}, "\nstops", { "font-scale": .65 }],
+        "text-field": journeyGroupLabel(language),
         "text-font": ["Noto Sans Regular"], "text-size": 15, "text-line-height": 1.05,
         "text-allow-overlap": true, "text-ignore-placement": false, "text-padding": 12
       },
