@@ -1,6 +1,6 @@
 import { Disclosure } from "./ui/disclosure";
 import { External } from "./ui/external-link";
-import { count } from "./references";
+import { useLocale } from "./mount";
 
 type Source = {
   snapshotAt: string;
@@ -11,20 +11,26 @@ type Source = {
   licenseUrl: string;
   counts: { resolved: number; unresolved: number };
 };
-const longDate = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "long",
-  timeZone: "UTC",
-});
-function dateLabel(date: string) {
-  return date ? longDate.format(new Date(date)) : "Unknown";
+function dateLabel(date: string, language: string) {
+  const longDate = new Intl.DateTimeFormat(language, {
+    dateStyle: "long",
+    timeZone: "UTC",
+  });
+
+  if (!date) return language === "sv" ? "Okänt" : "Unknown";
+  return longDate.format(new Date(date));
 }
 
 function MapLayers() {
+  const { t } = useLocale();
   return (
     <section className="about-section">
-      <h3>Map layers</h3>
+      <h3>{t("Map layers", "Kartlager")}</h3>
       <p>
-        The biblical places stay the same when you change the map beneath them.
+        {t(
+          "The biblical places stay the same when you change the map beneath them.",
+          "De bibliska platserna är desamma oavsett vilken bakgrundskarta du väljer.",
+        )}
       </p>
       <ul className="map-source-list">
         <li>
@@ -34,7 +40,10 @@ function MapLayers() {
             <External inline href="https://openfreemap.org/">
               OpenFreeMap
             </External>{" "}
-            vector tiles and OpenStreetMap labels.
+            {t(
+              "vector tiles and OpenStreetMap labels.",
+              "med vektorkartor och namn från OpenStreetMap.",
+            )}
           </p>
         </li>
         <li>
@@ -44,18 +53,23 @@ function MapLayers() {
             <External inline href="https://mapterhorn.com/attribution/">
               Mapterhorn
             </External>{" "}
-            elevation shading. Global terrain is primarily based on Copernicus
-            GLO-30.
+            {t(
+              "elevation shading. Global terrain is primarily based on Copernicus GLO-30.",
+              "med höjdskuggning som främst bygger på Copernicus GLO-30.",
+            )}
           </p>
         </li>
         <li>
           <i className="map-view-swatch is-satellite" aria-hidden="true" />
-          <strong>Satellite</strong>
+          <strong>{t("Satellite", "Satellit")}</strong>
           <p>
             <External inline href="https://cloudless.eox.at/">
               EOxCloudless
             </External>{" "}
-            2025 Sentinel-2 composite under{" "}
+            {t(
+              "2025 Sentinel-2 composite under",
+              "med en sammanställning av Sentinel-2-bilder från 2025 under",
+            )}{" "}
             <External
               inline
               href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
@@ -67,9 +81,10 @@ function MapLayers() {
         </li>
       </ul>
       <p>
-        Relief and Satellite load directly from their providers when selected.
-        Satellite shows the modern landscape at roughly 10-metre source
-        resolution.
+        {t(
+          "Relief and Satellite load directly from their providers when selected. Satellite shows the modern landscape at roughly 10-metre source resolution.",
+          "Relief och Satellit hämtas direkt från leverantörerna när du väljer dem. Satellitbilderna visar dagens landskap med en upplösning på cirka tio meter.",
+        )}
       </p>
     </section>
   );
@@ -77,99 +92,145 @@ function MapLayers() {
 
 export function About({ source }: { source: Source }) {
   const { counts } = source;
-  const snapshot = dateLabel(source.snapshotAt);
+  const { t, sv, count, language } = useLocale();
+  const snapshot = dateLabel(source.snapshotAt, language);
   return (
     <>
       <section className="about-section">
-        <h3>Explore the atlas</h3>
+        <h3>{t("Explore the atlas", "Utforska atlasen")}</h3>
+        {sv && (
+          <p>
+            Alla tio resor finns på svenska. Börja gärna med ”Jesus i Galileen”.
+            Du kan söka på både svenska och engelska. Vissa platsnamn och
+            källuppgifter visas på engelska.
+          </p>
+        )}
         <ol className="about-guide">
           <li>
-            <strong>Find a place</strong>
+            <strong>{t("Find a place", "Hitta en plats")}</strong>
             <span>
-              Press <kbd>/</kbd> or tap search. Try an ancient or modern name,
-              or a reference such as John 4:5.
+              {t("Press", "Tryck på")} <kbd>/</kbd>{" "}
+              {t(
+                "or tap search. Try an ancient or modern name, or a reference such as John 4:5.",
+                "eller välj sökfältet. Prova ett bibliskt eller nutida namn eller ett bibelställe som Joh 4:5.",
+              )}
             </span>
           </li>
           <li>
-            <strong>Follow a journey</strong>
+            <strong>{t("Follow a journey", "Följ en resa")}</strong>
             <span>
-              Choose a guide and move through its numbered stops. The lines show
-              the sequence of places. The historical path may have differed.
+              {t(
+                "Choose a guide and move through its numbered stops. The lines show the sequence of places. The historical path may have differed.",
+                "Välj en resa och följ de numrerade stoppen. Linjerna visar i vilken ordning platserna besöks. Den historiska färdvägen kan ha sett annorlunda ut.",
+              )}
             </span>
           </li>
           <li>
-            <strong>Read the passages</strong>
+            <strong>{t("Read the passages", "Läs bibelställena")}</strong>
             <span>
-              Choose a verse or open the full list for more references. Verse
-              links open the English Standard Version on Bible Gateway.
+              {t(
+                "Choose a verse or open the full list for more references. Verse links open the English Standard Version on Bible Gateway.",
+                "Välj en vers eller öppna hela listan. Länkarna går till Svenska Folkbibeln 2015 på Bible Gateway. Versnumren kan skilja sig från den engelska översättningen.",
+              )}
             </span>
           </li>
         </ol>
       </section>
       <section className="about-section">
-        <h3>Reading the map</h3>
+        <h3>{t("Reading the map", "Så läser du kartan")}</h3>
         <p>
-          Numbered groups gather nearby places. Select a group to zoom in. When
-          several places share a coordinate, choose one from the list.
+          {t(
+            "Numbered groups gather nearby places. Select a group to zoom in. When several places share a coordinate, choose one from the list.",
+            "Platser nära varandra visas i numrerade grupper. Välj en grupp för att zooma in. Om flera platser har samma koordinater kan du välja i en lista.",
+          )}
         </p>
         <p>
-          Clay highlights your selection. Marker colors show how confident
-          OpenBible is in each identification. Choose “About this location” for
-          sources and other proposed sites.
+          {t(
+            "Clay highlights your selection. Marker colors show how confident OpenBible is in each identification. Choose “About this location” for sources and other proposed sites.",
+            "Ditt val markeras i terrakotta. Markörernas färger visar hur säkert OpenBible har identifierat platserna. Välj ”Om platsen” för källor och alternativa lägen.",
+          )}
         </p>
         <p>
-          The AI-generated illustration of Jerusalem shows the modern skyline.
+          {t(
+            "The AI-generated illustration of Jerusalem shows the modern skyline.",
+            "Den AI-genererade bilden av Jerusalem visar stadens silhuett i dag.",
+          )}
         </p>
       </section>
       <section className="about-section">
-        <h3>Place data</h3>
+        <h3>{t("Place data", "Platsdata")}</h3>
         <p>
-          The atlas uses{" "}
+          {t("The atlas uses", "Atlasen använder")}{" "}
           <External inline href={source.sourceUrl}>
             OpenBible.info Bible Geocoding Data
           </External>{" "}
-          from {snapshot}. It includes {count(counts.resolved, "place")} with
-          coordinates. Another {count(counts.unresolved, "record")} could not be
-          mapped.
+          {sv ? (
+            <>
+              från {snapshot}. Här visas {count(counts.resolved, "place")} med
+              koordinater. Ytterligare {count(counts.unresolved, "record")}{" "}
+              saknar kartposition.
+            </>
+          ) : (
+            <>
+              from {snapshot}. It includes {count(counts.resolved, "place")}{" "}
+              with coordinates. Another {count(counts.unresolved, "record")}{" "}
+              could not be mapped.
+            </>
+          )}
         </p>
         <p>
-          Biblical context notes and journey guides are editorial introductions.
-          Their linked passages offer a starting point for reading the biblical
-          accounts.
+          {t(
+            "Biblical context notes and journey guides are editorial introductions. Their linked passages offer a starting point for reading the biblical accounts.",
+            "Platstexterna och reseguiderna är redaktionella introduktioner. De länkade bibelställena ger en utgångspunkt för vidare läsning.",
+          )}
         </p>
-        <Disclosure title="Snapshot details">
+        {sv && (
+          <p>
+            Platsnamnen följer i första hand Svenska Folkbibeln 2015 och dess
+            fotnoter. Där namnet saknas har vi i vissa fall använt Bibel 2000
+            eller svenska historiska namn. En plats kan också framgå av
+            sammanhanget utan att nämnas i själva versen.
+          </p>
+        )}
+        <Disclosure title={t("Snapshot details", "Om datakällan")}>
           <div className="detail-meta-grid">
             <div className="detail-stat">
-              <span>Source snapshot</span>
+              <span>{t("Source snapshot", "Källdata från")}</span>
               <strong>{snapshot}</strong>
             </div>
             <div className="detail-stat">
-              <span>Atlas import</span>
-              <strong>{dateLabel(source.generatedAt)}</strong>
+              <span>{t("Atlas import", "Importerad")}</span>
+              <strong>{dateLabel(source.generatedAt, language)}</strong>
             </div>
             <div className="detail-stat">
-              <span>OpenBible commit</span>
+              <span>{t("OpenBible commit", "Version av OpenBible")}</span>
               <strong>{source.commit.slice(0, 12)}</strong>
             </div>
           </div>
           <p>
-            The atlas stores its own copy of this dataset. Places stay
-            consistent between visits until the next import.
+            {t(
+              "The atlas stores its own copy of this dataset. Places stay consistent between visits until the next import.",
+              "Atlasen använder en lokal kopia av materialet. Platserna förblir desamma mellan besöken fram till nästa import.",
+            )}
           </p>
         </Disclosure>
       </section>
       <MapLayers />
       <section className="about-section">
-        <h3>License and attribution</h3>
+        <h3>{t("License and attribution", "Licens och källor")}</h3>
         <p>
-          Geodata is adapted from OpenBible.info Bible Geocoding Data under{" "}
+          {t(
+            "Geodata is adapted from OpenBible.info Bible Geocoding Data under",
+            "Geografiska data har bearbetats från OpenBible.info Bible Geocoding Data under",
+          )}{" "}
           <External inline href={source.licenseUrl}>
             {source.license}
           </External>
-          . Imported records are reshaped for this application. Embedded markup,
-          images, and raw polygon and path geometry are excluded. Some retained
-          coordinates derive from OpenStreetMap. See “About this location” for
-          individual sources.
+          .{" "}
+          {t(
+            "Imported records are reshaped for this application. Embedded markup, images, and raw polygon and path geometry are excluded. Some retained coordinates derive from OpenStreetMap. See “About this location” for individual sources.",
+            "Materialet har anpassats för atlasen. Formatering, bilder och ursprungliga polygoner och linjer har utelämnats. Vissa koordinater kommer från OpenStreetMap. Se ”Om platsen” för enskilda källor.",
+          )}
         </p>
       </section>
     </>

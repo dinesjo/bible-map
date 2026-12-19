@@ -72,7 +72,7 @@ export function applyBiblicalLabelTheme(map, satellite = false) {
   theme.satellite = satellite;
 }
 
-export function applyAtlasLabelTheme(map, satellite = false, journey = false, selectedName = "") {
+export function applyAtlasLabelTheme(map, satellite = false, journey = false, selectedName = "", language = "en") {
   let filters = originalPlaceFilters.get(map);
   if (!filters) { filters = new Map(); originalPlaceFilters.set(map, filters); }
   for (const layer of map.getStyle()?.layers || []) {
@@ -84,7 +84,7 @@ export function applyAtlasLabelTheme(map, satellite = false, journey = false, se
       if (/village|town|city|hamlet/.test(layer.id)) {
         if (!filters.has(layer.id)) filters.set(layer.id, layer.filter || null);
         const original = filters.get(layer.id);
-        const name = ["downcase", ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name_int"], ["get", "name"], ""]];
+        const name = ["downcase", ["coalesce", ...(language === "sv" ? [["get", "name:sv"]] : []), ["get", "name:en"], ["get", "name:latin"], ["get", "name_int"], ["get", "name"], ""]];
         map.setFilter(layer.id, selectedName
           ? ["all", ...(original ? [original] : []), ["!=", name, selectedName.toLowerCase()]]
           : original);

@@ -11,7 +11,7 @@ import {
   FALLBACK_MAP_BOUNDS,
   bookOrder,
   confidenceMeta,
-  storyRoutes,
+  storyRoutes as englishRoutes,
   testamentMeta
 } from "./data/atlas-data.js";
 import { coordinateKey, coordinateStacks, groupPlacesByCoordinate } from "./data/coordinate-groups.js";
@@ -24,8 +24,12 @@ import {
   normalizeMapViewId,
   serializedMapViewId
 } from "./data/map-views.js";
-import { createPlaceSearchIndex, matchPlaceSearch, normalizeSearchText } from "./data/place-search.js";
-import { referenceMatchesSearch } from "./data/reference-search.js";
+import { createPlaceSearchIndex, matchPlaceSearch, normalizeSearchText, sourceOsis } from "./data/place-search.js";
+import { locationSv } from "./locales/location-sv.js";
+import { referenceMatchesSearch, switchedReferenceQuery } from "./data/reference-search.js";
+import { addressText, displayAddress, localeFor, localizeRoutes } from "./locales/locale.js";
+import { booksSv, nameNotesSv, placesSv, precisionSv, typesSv } from "./locales/sv.js";
+import { bindShell } from "./locales/shell.js";
 import { placeContext } from "./data/place-context.js";
 import { suggestPlaceNames } from "./data/search-suggestions.js";
 import { createJourneyMapData, placesInJourney, clusterJourneyStops } from "./data/journey-map.js";
@@ -33,13 +37,28 @@ import { placeMatchesFilters, placeFilterFacets } from "./data/place-filters.js"
 import { normalizePlaceOrder, orderAtlasPlaces } from "./data/place-order.js";
 import { CAMERA_QUERY_PARAM, parseMapCamera, serializeMapCamera } from "./data/map-camera.js";
 import { applyAtlasLabelTheme, applyAtlasMapTheme, applyBiblicalLabelTheme } from "./ui/map-theme.js";
-import { ATLAS_SOURCE as SOURCE_ID, ATLAS_STACK_SOURCE as COORDINATE_STACK_SOURCE_ID, ATLAS_CLUSTER_MAX_ZOOM as CLUSTER_MAX_ZOOM, ATLAS_LAYERS, atlasSource, atlasLayers, atlasHitRadius, atlasClusterHitRadius, atlasStackHitRadius } from "./ui/atlas-layers.js";
-import { JOURNEY_LINE_SOURCE as ROUTE_LINE_SOURCE_ID, JOURNEY_STOP_SOURCE as ROUTE_STOP_SOURCE_ID, JOURNEY_STOP_HIT_LAYER as ROUTE_STOP_HIT_LAYER_ID, journeyLayers } from "./ui/journey-layers.js";
+import { ATLAS_SOURCE as SOURCE_ID, ATLAS_STACK_SOURCE as COORDINATE_STACK_SOURCE_ID, ATLAS_CLUSTER_MAX_ZOOM as CLUSTER_MAX_ZOOM, ATLAS_LAYERS, clusterLabel, atlasSource, atlasLayers, atlasHitRadius, atlasClusterHitRadius, atlasStackHitRadius } from "./ui/atlas-layers.js";
+import { JOURNEY_LINE_SOURCE as ROUTE_LINE_SOURCE_ID, JOURNEY_STOP_SOURCE as ROUTE_STOP_SOURCE_ID, JOURNEY_STOP_HIT_LAYER as ROUTE_STOP_HIT_LAYER_ID, journeyGroupLabel, journeyLayers } from "./ui/journey-layers.js";
 
 let maplibregl;
 const COMPACT_LANDSCAPE_MEDIA_QUERY = "(min-width: 500px) and (max-height: 500px)";
 const MOBILE_MEDIA_QUERY = "(max-width: 760px), (max-height: 500px)";
-const collator = new Intl.Collator("en", { sensitivity: "base" });
+const languageKey = "bible-map.language";
+function requestedLanguage() {
+  const language = new URLSearchParams(location.search).get("lang");
+  if (language === "en" || language === "sv") return language;
+  try { return localStorage.getItem(languageKey) === "sv" ? "sv" : "en"; }
+  catch { return "en"; }
+}
+
+let locale = localeFor(requestedLanguage());
+const getLocale = () => locale;
+const t = (english, swedish) => locale.t(english, swedish);
+let storyRoutes = localizeRoutes(englishRoutes, locale.language);
+let collator = new Intl.Collator(locale.language, { sensitivity: "base" });
+const updateShell = bindShell(document);
+document.documentElement.lang = locale.language;
+updateShell(locale);
 const state = {
   testament: "all",
   book: "all",
@@ -72,7 +91,7 @@ const DISMISS_DRAG_ACTIVATION = 8;
 const DISMISS_DRAG_DISTANCE = 92;
 const DISMISS_DRAG_VELOCITY = 0.62;
 const MOBILE_PLACE_DOCK_HEIGHT = 76;
-const URL_STATE_PARAMS = ["place", "route", "q", "testament", "book", "confidence", "type", "tab", MAP_VIEW_QUERY_PARAM, CAMERA_QUERY_PARAM];
+const URL_STATE_PARAMS = ["lang", "place", "route", "q", "testament", "book", "confidence", "type", "tab", MAP_VIEW_QUERY_PARAM, CAMERA_QUERY_PARAM];
 const mapViewOverlays = ["relief", "satellite"].map(createMapViewOverlay);
 const scrollEdgeConfigs = [
   { selector: ".filter-stack", axis: "y" },
@@ -83,12 +102,13 @@ const scrollEdgeConfigs = [
   { selector: ".route-menu-options", axis: "y" }
 ];
 
-mount(".atlas-bar", Toolbar)({});
-const updateJourneyMenu = mount("#routeMenu", JourneyMenu);
-const updateFilters = mount(".filter-stack", Filters);
-const updatePanel = mount("#detailCard", PlacePanel);
-const updateList = mount("#placeList", PlaceList);
-const updateIndex = mount("#mapFallback", PlaceIndex);
+const updateToolbar = mount(".atlas-bar", Toolbar, getLocale);
+updateToolbar({ onLanguage: changeLanguage });
+const updateJourneyMenu = mount("#routeMenu", JourneyMenu, getLocale);
+const updateFilters = mount(".filter-stack", Filters, getLocale);
+const updatePanel = mount("#detailCard", PlacePanel, getLocale);
+const updateList = mount("#placeList", PlaceList, getLocale);
+const updateIndex = mount("#mapFallback", PlaceIndex, getLocale);
 
 const routePicker = document.getElementById("routePicker");
 const routePickerButton = document.getElementById("routePickerButton");
@@ -109,8 +129,8 @@ const summaryText = document.getElementById("summaryText");
 const visibleCount = document.getElementById("visibleCount");
 const activeFilterCount = document.getElementById("activeFilterCount");
 const listCounter = document.getElementById("listCounter");
-const updateActiveFilters = mount("#activeFilters", ActiveFilters);
-const updateAbout = mount("#aboutContent", About);
+const updateActiveFilters = mount("#activeFilters", ActiveFilters, getLocale);
+const updateAbout = mount("#aboutContent", About, getLocale);
 const compassReset = document.getElementById("compassReset");
 const zoomIn = document.getElementById("zoomIn");
 const zoomOut = document.getElementById("zoomOut");
@@ -140,8 +160,10 @@ const mapStage = document.querySelector(".map-stage");
 const leaveJourney = document.getElementById("leaveJourney");
 const mapLegendBody = document.getElementById("mapLegendBody");
 const mapLegend = mapLegendBody.closest("details");
-const atlasLegendMarkup = mapLegendBody.innerHTML;
-const mapKeyboardHint = mapLegendBody.querySelector(".map-keyboard-hint").outerHTML;
+// The journey key replaces the contents of the legend, so retain the
+// original bound nodes to render either language again.
+const atlasLegendNodes = [...mapLegendBody.childNodes];
+const keyboardHint = mapLegendBody.querySelector(".map-keyboard-hint");
 const placesMapPanel = document.querySelector(".map-panel");
 const aboutToggle = document.getElementById("aboutToggle");
 const aboutPanel = document.getElementById("aboutPanel");
@@ -194,6 +216,7 @@ let openDrawer = null;
 let drawerReturnFocus = null;
 let sourceMeta = null;
 let allPlaces = [];
+const sharedSwedishNames = new Set();
 let bookLabelsById = new Map();
 let placesById = new Map();
 let visiblePlacesCache = [];
@@ -273,7 +296,7 @@ function externalLinkMarkup(label, href, className = "") {
     <a class="${escapeHtml(classes)}" href="${escapeHtml(href)}" target="_blank" rel="noreferrer">
       <span>${escapeHtml(label)}</span>
       ${iconMarkup("external", "external-link-icon")}
-      <span class="sr-only">opens in a new tab</span>
+      <span class="sr-only">${t("opens in a new tab", "öppnas i en ny flik")}</span>
     </a>
   `;
 }
@@ -300,6 +323,7 @@ function confidenceWeight(confidence) {
 }
 
 function typeLabel(type) {
+  if (locale.sv && typesSv[type]) return typesSv[type];
   const labels = { "district in settlement": "City district", special: "Other feature" };
   return labels[type] || (type ? type.charAt(0).toUpperCase() + type.slice(1) : "Place");
 }
@@ -316,14 +340,14 @@ function placeNameParts(place) {
 }
 
 function displayPlaceName(place) {
-  return placeNameParts(place).name;
+  return (locale.sv && placesSv[place.id]?.name) || placeNameParts(place).name;
 }
 
 function placeVariantLabel(place) {
   const { variant } = placeNameParts(place);
-  if (!variant) return "";
+  if (!variant && !(locale.sv && sharedSwedishNames.has(displayPlaceName(place)))) return "";
   const first = place.referenceDetails?.[0];
-  return first ? `First reference: ${first.bookLabel || first.bookId} ${first.chapter}:${first.verse}` : "Related historical record";
+  return first ? `${t("First reference", "Första bibelstället")}: ${bookLabel(first)}${addressText(displayAddress(first, locale.language))}` : t("Related historical record", "Relaterad historisk plats");
 }
 
 function accessiblePlaceName(place) {
@@ -334,19 +358,37 @@ function accessiblePlaceName(place) {
 
 function confidenceLabel(confidence) {
   const meta = confidenceMeta[confidence] || confidenceMeta.unknown;
-  return meta.label;
+  return locale.sv ? ({ high: "Hög", medium: "Medelhög", low: "Låg", unknown: "Okänd" })[confidence] || "Okänd" : meta.label;
+}
+
+function testamentLabel(key) {
+  return locale.sv ? ({ OT: "Gamla testamentet", NT: "Nya testamentet" })[key] : testamentMeta[key]?.label;
+}
+
+function bookLabel(reference) {
+  return (locale.sv && booksSv[reference.bookId]?.[0]) || reference.bookLabel || reference.bookId;
 }
 
 function preparePlaces(places) {
+  sharedSwedishNames.clear();
+  if (locale.sv) {
+    // Different English names may have a common Swedish form, e.g. Cana and Kanah.
+    const seen = new Set();
+    for (const place of places) {
+      const name = displayPlaceName(place);
+      if (seen.has(name)) sharedSwedishNames.add(name);
+      seen.add(name);
+    }
+  }
   allPlaces = places.map((place) => ({
     ...place,
     searchIndex: createPlaceSearchIndex(place, {
       displayName: displayPlaceName(place),
-      routes: storyRoutes
+      routes: storyRoutes, language: locale.language
     })
   }));
   placesById = new Map(allPlaces.map((place) => [place.id, place]));
-  bookLabelsById = new Map(allPlaces.flatMap((place) => (place.referenceDetails || []).map((reference) => [reference.bookId, reference.bookLabel])));
+  bookLabelsById = new Map(allPlaces.flatMap((place) => (place.referenceDetails || []).map((reference) => [reference.bookId, bookLabel(reference)])));
   activeSearchQuery = null;
   searchMatchesById = new Map();
 }
@@ -369,7 +411,7 @@ function uniqueTypes() {
 }
 
 function ensureSearchMatches() {
-  const query = normalizeSearchText(state.search);
+  const query = sourceOsis(state.search) || normalizeSearchText(state.search);
   if (query === activeSearchQuery) return query;
 
   activeSearchQuery = query;
@@ -402,7 +444,7 @@ function getVisiblePlaces() {
   const route = getActiveRoute();
   const filtered = placesInJourney(allPlaces.filter(matchesFilters), route);
   visiblePlacesCache = route ? filtered : orderAtlasPlaces(filtered, {
-    order: state.placeOrder, searchMatches: search ? searchMatchesById : null, nameForPlace: displayPlaceName
+    order: state.placeOrder, searchMatches: search ? searchMatchesById : null, nameForPlace: displayPlaceName, language: locale.language
   });
   return visiblePlacesCache;
 }
@@ -431,9 +473,9 @@ function normalizeSelection(visiblePlaces) {
 
 function getActiveFilterTokens({ includeSearch = true } = {}) {
   const tokens = [];
-  if (state.testament !== "all") tokens.push(testamentMeta[state.testament].label);
+  if (state.testament !== "all") tokens.push(testamentLabel(state.testament));
   if (state.book !== "all") tokens.push(bookLabelsById.get(state.book) || state.book);
-  if (state.confidence !== "all") tokens.push(`${confidenceMeta[state.confidence].label} confidence`);
+  if (state.confidence !== "all") tokens.push(`${confidenceLabel(state.confidence)} ${t("confidence", "säkerhet")}`);
   if (state.type !== "all") tokens.push(typeLabel(state.type));
   const query = activeSearchLabel();
   if (includeSearch && query) tokens.push(`"${query}"`);
@@ -452,12 +494,12 @@ function syncSearchControls() {
   if (placesSearchInput.value !== state.search) placesSearchInput.value = state.search;
   searchClear.hidden = !state.search.trim();
   placesSearchClear.hidden = !state.search.trim();
-  const placeholder = getActiveRoute() ? "Search this journey" : "Place or Bible reference";
+  const placeholder = getActiveRoute() ? t("Search this journey", "Sök i resan") : t("Place or Bible reference", "Plats eller bibelställe");
   const width = searchForm.clientWidth;
-  searchInput.placeholder = width < 225 ? "Search" : width < 420 || getActiveRoute() ? placeholder : "Search places or Bible references";
+  searchInput.placeholder = width < 225 ? t("Search", "Sök") : width < 420 || getActiveRoute() ? placeholder : t("Search places or Bible references", "Sök plats eller bibelställe");
   placesSearchInput.placeholder = placeholder;
-  document.querySelector('label[for="searchInput"]').textContent = getActiveRoute() ? "Search this journey" : "Search places or Bible references";
-  document.querySelector('label[for="placesSearchInput"]').textContent = getActiveRoute() ? "Search journey stops" : "Search current places";
+  document.querySelector('label[for="searchInput"]').textContent = getActiveRoute() ? t("Search this journey", "Sök i resan") : t("Search places or Bible references", "Sök plats eller bibelställe");
+  document.querySelector('label[for="placesSearchInput"]').textContent = getActiveRoute() ? t("Search journey stops", "Sök bland resans stopp") : t("Search current places", "Sök bland aktuella platser");
 }
 
 function resetPlaceFilters({ fitMap = false } = {}) {
@@ -559,10 +601,10 @@ function featureForPlace(place, coordinateGroups = groupPlacesByCoordinate([plac
       key: coordinateKey(place),
       name: displayPlaceName(place),
       confidence: place.confidence,
-      confidenceLabel: confidenceMeta[place.confidence]?.label || "Unknown",
+      confidenceLabel: confidenceLabel(place.confidence),
       type: place.types[0] || "place",
       typeLabel: typeLabel(place.types[0]),
-      books: place.books.slice(0, 3).join(" / "),
+      books: place.books.slice(0, 3).map(id => (locale.sv && booksSv[id]?.[1]) || id).join(" / "),
       verseCount: place.verseCount,
       selected,
       labelPriority,
@@ -877,12 +919,46 @@ function clearCameraLink() {
   if (wasActive) requestUrlSync("replace");
 }
 
+function applyLanguage(language) {
+  if (language === locale.language) return;
+  locale = localeFor(language);
+  document.documentElement.lang = locale.language;
+  collator = new Intl.Collator(locale.language, { sensitivity: "base" });
+  storyRoutes = localizeRoutes(englishRoutes, locale.language);
+  updateShell(locale);
+  updateToolbar({ onLanguage: changeLanguage });
+  preparePlaces(allPlaces);
+  localizeAttribution();
+  renderAbout();
+  if (mapLoaded) {
+    localizeBaseMap();
+    map.setLayoutProperty(ATLAS_LAYERS.selectedClusterLabel, "text-field", clusterLabel(language));
+    map.setLayoutProperty("story-route-group-count", "text-field", journeyGroupLabel(language));
+    beginMapViewLoadAnnouncement();
+  } else if (map?.isStyleLoaded()) {
+    localizeBaseMap();
+  }
+}
+
+function changeLanguage(language) {
+  // Pin the outgoing language before changing the preference, even on a bare URL.
+  requestUrlSync("replace");
+  try { localStorage.setItem(languageKey, language); } catch { /* The URL still works. */ }
+  const from = locale.language;
+  if (state.search) state.search = switchedReferenceQuery(state.search, allPlaces.flatMap(p => p.referenceDetails), from, language);
+  const refs = placeById(state.selectedId)?.referenceDetails || [];
+  state.referenceSearch = switchedReferenceQuery(state.referenceSearch, refs, from, language);
+  applyLanguage(language);
+  renderAll({ urlMode: "push" });
+}
+
 function urlForCurrentState({ clean = false, includeImplicitPlace = false } = {}) {
   const url = clean
     ? new URL(window.location.pathname, window.location.origin)
     : new URL(window.location.href);
   URL_STATE_PARAMS.forEach((parameter) => url.searchParams.delete(parameter));
   url.hash = "";
+  url.searchParams.set("lang", locale.language);
 
   const hasShareableDetailTab = state.detailTab !== "overview" && detailTabs.includes(state.detailTab);
   const serializePlace = Boolean(
@@ -1015,6 +1091,7 @@ function restoreUrlStateFromLocation({ frame = true, syncUrl = true } = {}) {
   if (!allPlaces.length) return;
   const params = new URL(window.location.href).searchParams;
   const savedUi = currentHistoryState().bibleMapUi || {};
+  applyLanguage(requestedLanguage());
   let route = storyRoutes.find((item) => item.id === params.get("route")) || null;
   const testament = ["OT", "NT"].includes(params.get("testament")) ? params.get("testament") : "all";
   const confidence = confidenceOrder.includes(params.get("confidence")) ? params.get("confidence") : "all";
@@ -1130,12 +1207,12 @@ async function writeClipboardText(value) {
 function showShareFeedback(message, copied) {
   window.clearTimeout(shareFeedbackTimer);
   shareStatus.textContent = message;
-  shareButtonText.textContent = copied ? "Copied" : "Try again";
+  shareButtonText.textContent = copied ? t("Copied", "Kopierad") : t("Try again", "Försök igen");
   shareButton.classList.toggle("is-copied", copied);
   shareButton.classList.add("has-feedback");
   shareFeedbackTimer = window.setTimeout(() => {
     shareStatus.textContent = "";
-    shareButtonText.textContent = "Share";
+    shareButtonText.textContent = t("Share", "Dela");
     shareButton.classList.remove("is-copied");
     shareButton.classList.remove("has-feedback");
   }, 2200);
@@ -1157,9 +1234,9 @@ async function copyCurrentViewLink() {
     // The address bar remains a complete fallback if clipboard access fails.
     requestUrlSync("replace");
     await writeClipboardText(urlForCurrentState({ clean: true, includeImplicitPlace: true }).href);
-    showShareFeedback("Link copied to clipboard.", true);
+    showShareFeedback(t("Link copied to clipboard.", "Länken har kopierats."), true);
   } catch {
-    showShareFeedback("Could not copy the link. Copy it from the address bar instead.", false);
+    showShareFeedback(t("Could not copy the link. Copy it from the address bar instead.", "Kopiera länken från adressfältet i stället."), false);
   }
 }
 
@@ -1268,13 +1345,13 @@ function syncPlaceSheetSummaryState() {
   if (!hasSelectedPlace()) {
     mobilePlaceSummary.setAttribute("aria-expanded", "false");
     mobilePlaceSummary.removeAttribute("aria-label");
-    mobilePlaceSummaryAction.textContent = "Details";
+    mobilePlaceSummaryAction.textContent = t("Details", "Detaljer");
     return;
   }
   const detailsOpen = isMobileLayout() && state.placeSheet === "full" && hasSelectedPlace();
   mobilePlaceSummary.setAttribute("aria-expanded", String(detailsOpen));
   mobilePlaceSummary.removeAttribute("aria-label");
-  mobilePlaceSummaryAction.textContent = detailsOpen ? "Close" : "Details";
+  mobilePlaceSummaryAction.textContent = detailsOpen ? t("Close", "Stäng") : t("Details", "Detaljer");
 }
 
 function syncPlaceDetailSurface() {
@@ -1850,12 +1927,13 @@ function closeDrawers() {
 
 function getRouteOptions() {
   return [
-    { id: "", title: "All places", subtitle: `${allPlaces.length.toLocaleString("en-US")} mapped OpenBible places` },
+    { id: "", title: t("All places", "Alla platser"), subtitle: `${formatNumber(allPlaces.length)} ${t("mapped OpenBible places", "platser från OpenBible")}` },
     ...storyRoutes.map((route) => ({
       id: route.id,
       title: route.title,
-      subtitle: route.subtitle
-    }))
+      subtitle: route.subtitle,
+      language: route.language || "en"
+    })).sort((a, b) => Number(b.language === locale.language) - Number(a.language === locale.language))
   ];
 }
 
@@ -2156,8 +2234,8 @@ function renderRoutePicker() {
   const closeHadFocus = document.activeElement.id === "routeMenuClose";
   const previousScroll = routeMenu.querySelector(".route-menu-options")?.scrollTop || 0;
   const selected = getCurrentRouteOption();
-  routePickerButton.setAttribute("aria-label", selected.id ? `Journeys: ${selected.title} selected; choose a journey` : "Journeys: explore journey guides");
-  routePickerButton.title = selected.id ? selected.title : "Explore journey guides";
+  routePickerButton.setAttribute("aria-label", selected.id ? t(`Journeys: ${selected.title} selected; choose a journey`, `Resor, ${selected.title} vald. Välj en resa`) : t("Journeys: explore journey guides", "Resor, utforska reseguider"));
+  routePickerButton.title = selected.id ? selected.title : t("Explore journey guides", "Utforska reseguider");
   updateJourneyMenu({ options: getRouteOptions(), selected: selected.id, close: () => closeRouteMenu(true) });
   if (!routeMenu.hidden) {
     routeMenu.querySelector(".route-menu-options").scrollTop = previousScroll;
@@ -2180,12 +2258,12 @@ function renderFilterOptions() {
   updateFilters({
     selected: { testament: state.testament, confidence: state.confidence, book: state.book, type: state.type },
     options: {
-      testament: [{ value: "all", label: "All" }, ...Object.entries(testamentMeta).map(([value, { label }]) => ({ value, label }))],
-      confidence: [{ value: "all", label: "Any" }, ...confidenceOrder.map(value => ({ value, ...confidenceMeta[value] }))],
-      book: [{ value: "all", label: "All Bible books" }, ...books.map(([value, n]) => ({
+      testament: [{ value: "all", label: t("All", "Alla") }, ...Object.keys(testamentMeta).map(value => ({ value, label: testamentLabel(value) }))],
+      confidence: [{ value: "all", label: t("Any", "Alla") }, ...confidenceOrder.map(value => ({ value, ...confidenceMeta[value], label: confidenceLabel(value) }))],
+      book: [{ value: "all", label: t("All Bible books", "Alla bibelböcker") }, ...books.map(([value, n]) => ({
         value, label: `${bookLabelsById.get(value) || value} (${pluralize(n, noun)})`
       }))],
-      type: [{ value: "all", label: "All types", hint: pluralize(facets.allTypeCount, noun) },
+      type: [{ value: "all", label: t("All types", "Alla typer"), hint: pluralize(facets.allTypeCount, noun) },
         ...types.map(([value, n]) => ({ value, label: typeLabel(value), hint: pluralize(n, noun) }))]
     },
     onChange(field, value) {
@@ -2215,27 +2293,27 @@ function renderActiveFilters(visiblePlaces) {
 }
 
 function syncFilterDrawerActions(visiblePlaces) {
-  const resultLabel = `Show ${pluralize(visiblePlaces.length, getActiveRoute() ? "stop" : "place")}`;
+  const resultLabel = `${t("Show", "Visa")} ${pluralize(visiblePlaces.length, getActiveRoute() ? "stop" : "place")}`;
   filterDone.textContent = resultLabel;
-  filterDone.setAttribute("aria-label", `${resultLabel} and close filters`);
+  filterDone.setAttribute("aria-label", `${resultLabel} ${t("and close filters", "och stäng filter")}`);
   clearFilters.disabled = !hasActivePlaceFilters();
   clearFilters.setAttribute(
     "aria-label",
-    hasActivePlaceFilters() ? "Reset filters" : "Reset filters: no filters to reset"
+    hasActivePlaceFilters() ? t("Reset filters", "Återställ filter") : t("Reset filters: no filters to reset", "Återställ filter – inga aktiva filter")
   );
   const query = activeSearchLabel();
   const route = getActiveRoute();
   document.getElementById("filterContext").hidden = !(route || query);
-  document.getElementById("filterContextText").textContent = [route ? route.title : "", query ? `Search: “${query}”` : ""].filter(Boolean).join(" · ");
+  document.getElementById("filterContextText").textContent = [route ? route.title : "", query ? `${t("Search", "Sök")}: “${query}”` : ""].filter(Boolean).join(" · ");
   document.getElementById("filterClearSearch").hidden = !query;
 }
 
 function formatNumber(value) {
-  return Number(value || 0).toLocaleString("en-US");
+  return locale.number(value || 0);
 }
 
-function pluralize(count, singular, plural = `${singular}s`) {
-  return `${formatNumber(count)} ${count === 1 ? singular : plural}`;
+function pluralize(count, singular) {
+  return locale.count(count, singular);
 }
 
 function ensureDetailState(place) {
@@ -2275,7 +2353,7 @@ function referenceBookCounts(place) {
     const key = reference.bookId || "Unknown";
     const existing = counts.get(key) || {
       bookId: key,
-      bookLabel: reference.bookLabel || key,
+      bookLabel: bookLabel(reference),
       testament: reference.testament || null,
       count: 0
     };
@@ -2312,19 +2390,21 @@ function normalizeReferenceBook(place) {
 }
 
 function openBibleScoreLine(place) {
-  const confidence = confidenceMeta[place.confidence]?.label || "Unknown";
-  if (!Number.isFinite(place.confidenceScore)) return `${confidence} confidence`;
-  return `${formatNumber(place.confidenceScore)} (${confidence} confidence)`;
+  const confidence = confidenceLabel(place.confidence);
+  if (!Number.isFinite(place.confidenceScore)) return `${confidence} ${t("confidence", "säkerhet")}`;
+  return `${formatNumber(place.confidenceScore)} (${confidence} ${t("confidence", "säkerhet")})`;
 }
 
 function openBibleSourceCatalogueLine(place) {
   if (!Number.isInteger(place.identificationSourceCount)) return null;
+  if (locale.sv) return `OpenBible anger ${pluralize(place.identificationSourceCount, "source reference")} för den här platsen.`;
   return `OpenBible catalogues ${pluralize(place.identificationSourceCount, "source reference")} for this biblical place.`;
 }
 
 function openBibleScoringVotesLine(place) {
-  if (!Number.isFinite(place.voteCount)) return "The selected identification has no scored-vote count in this snapshot.";
+  if (!Number.isFinite(place.voteCount)) return t("The selected identification has no scored-vote count in this snapshot.", "Uppgift om antal röster saknas för den här identifieringen.");
   const voteText = pluralize(place.voteCount, "scored source vote");
+  if (locale.sv) return `Förslaget har ${voteText}${Number.isFinite(place.voteTotal) ? ` med den viktade summan ${formatNumber(place.voteTotal)}` : ""}.`;
   return Number.isFinite(place.voteTotal)
     ? `The selected identification has ${voteText}, with weighted total ${formatNumber(place.voteTotal)}.`
     : `The selected identification has ${voteText}.`;
@@ -2333,15 +2413,15 @@ function openBibleScoringVotesLine(place) {
 function overviewLocationNote(place) {
   const role = place.bestIdentification?.resolution?.lonlatType;
   const notes = [];
-  if (place.confidence === "unknown") notes.push("The location is uncertain.");
+  if (place.confidence === "unknown") notes.push(t("The location is uncertain.", "Platsens läge är osäkert."));
   if (role === "representative point") {
     const type = place.bestIdentification.resolution.type;
     notes.push(type === "river" || type === "road"
-      ? `The marker shows one point along the ${type}.`
-      : "The marker represents a wider area.");
+      ? t(`The marker shows one point along the ${type}.`, `Markören visar en punkt längs ${type === "river" ? "floden" : "vägen"}.`)
+      : t("The marker represents a wider area.", "Markören representerar ett större område."));
   }
-  if (role === "center") notes.push("The marker shows the approximate center of the area.");
-  if (role === "settlement") notes.push("The exact site within the settlement is uncertain.");
+  if (role === "center") notes.push(t("The marker shows the approximate center of the area.", "Markören visar områdets ungefärliga mittpunkt."));
+  if (role === "settlement") notes.push(t("The exact site within the settlement is uncertain.", "Det exakta läget inom orten är osäkert."));
   return notes.join(" ");
 }
 
@@ -2357,13 +2437,14 @@ function groupReferenceResults(references) {
     const bookKey = reference.bookId || "Unknown";
     const bookGroup = testamentGroup.books.get(bookKey) || {
       bookId: bookKey,
-      bookLabel: reference.bookLabel || bookKey,
+      bookLabel: bookLabel(reference),
       count: 0,
       chapters: new Map()
     };
     bookGroup.count += 1;
 
-    const chapterKey = Number.isInteger(reference.chapter) ? String(reference.chapter) : "other";
+    const { chapter } = displayAddress(reference, locale.language);
+    const chapterKey = Number.isInteger(chapter) ? String(chapter) : "other";
     if (!bookGroup.chapters.has(chapterKey)) bookGroup.chapters.set(chapterKey, []);
     bookGroup.chapters.get(chapterKey).push(reference);
     testamentGroup.books.set(bookKey, bookGroup);
@@ -2384,7 +2465,7 @@ function groupReferenceResults(references) {
 function referenceResults(references) {
   const search = state.referenceSearch.trim().toLowerCase();
   const matches = references
-    .filter(ref => (state.referenceBook === "all" || ref.bookId === state.referenceBook) && referenceMatchesSearch(ref, search))
+    .filter(ref => (state.referenceBook === "all" || ref.bookId === state.referenceBook) && referenceMatchesSearch(ref, search, locale.language))
     .sort((a, b) => a.sort - b.sort);
   const visible = matches.slice(0, state.referenceLimit);
   return {
@@ -2393,7 +2474,7 @@ function referenceResults(references) {
     next: Math.min(REFERENCE_PAGE_SIZE, matches.length - visible.length),
     multiple: new Set(matches.map(ref => ref.testament)).size > 1,
     groups: groupReferenceResults(visible).map(group => ({
-      ...group, label: testamentMeta[group.testament]?.label || "Other verse references"
+      ...group, label: testamentLabel(group.testament) || t("Other verse references", "Övriga bibelställen")
     }))
   };
 }
@@ -2402,20 +2483,21 @@ function locationEvidence(place) {
   const best = place.bestIdentification;
   const modern = best?.modern;
   const source = modern?.coordinateSource;
-  const modernName = modern?.name || best?.name || "No named modern identification";
-  const description = best?.description || modernName;
+  const modernName = modern?.name || best?.name || t("No named modern identification", "Nutida namn saknas");
+  const sourceName = best?.description || modernName;
+  const description = locale.sv ? locationSv(sourceName) : sourceName;
   return {
     description,
     confidence: confidenceLabel(place.confidence), level: place.confidence, note: overviewLocationNote(place),
     coordinateSource: source,
-    precision: modern?.precision?.description || "No precision description is listed.",
-    modernName,
+    precision: (locale.sv && precisionSv[modern?.precision?.description]) || modern?.precision?.description || t("No precision description is listed.", "Uppgift om precision saknas."),
+    modernName: locale.sv ? locationSv(modernName) : modernName,
     notes: [
-      { title: "General-location notes", items: modern?.accuracyNotes || [] },
-      { title: "Point-selection notes", items: modern?.precisionNotes || [] }
+      { title: t("General-location notes", "Anmärkningar om läget"), items: modern?.accuracyNotes || [] },
+      { title: t("Point-selection notes", "Anmärkningar om kartpunkten"), items: modern?.precisionNotes || [] }
     ],
     alternatives: place.alternatives.map(item => ({
-      name: item.description || item.name || "Other possible location",
+      name: (locale.sv ? locationSv(item.description || item.name) : item.description || item.name) || t("Other possible location", "Annan möjlig plats"),
       confidence: confidenceLabel(item.confidence), score: item.locationScore
     })),
     candidates: place.candidateCount, sourceScore: openBibleScoreLine(place),
@@ -2459,9 +2541,9 @@ function renderDetails(place, visiblePlaces) {
       .map(id => visiblePlaces.find(item => item.id === id)).filter(Boolean);
     const starters = (route || !featured.length ? visiblePlaces : featured).slice(0, 4);
     updatePanel({ empty: {
-      title: starters.length ? route ? "Choose a stop" : "Explore a place" : route ? "No matching stops" : "No matching places",
-      body: starters.length ? route ? "Select a numbered stop or choose one below." : "Search by name or Bible reference, or start with one of these places."
-        : "Try another search or reset the filters.",
+      title: starters.length ? route ? t("Choose a stop", "Välj ett stopp") : t("Explore a place", "Utforska en plats") : route ? t("No matching stops", "Inga matchande stopp") : t("No matching places", "Inga matchande platser"),
+      body: starters.length ? route ? t("Select a numbered stop or choose one below.", "Välj ett numrerat stopp på kartan eller i listan nedan.") : t("Search by name or Bible reference, or start with one of these places.", "Sök efter ett namn eller bibelställe eller börja med en av de här platserna.")
+        : t("Try another search or reset the filters.", "Prova en annan sökning eller återställ filtren."),
       items: starters.map(item => ({ ...readerPlace(item), count: item.verseCount })),
       select: id => selectPlace(id, { focusMap: true, revealSheet: true }),
       reset: () => resetSearchAndFilters({ fitMap: true })
@@ -2473,14 +2555,17 @@ function renderDetails(place, visiblePlaces) {
   normalizeReferenceBook(place);
   const context = placeContext[place.id];
   const references = referenceDetailsForPlace(place);
-  const featured = context?.references.map(label => references.find(ref => ref.readable === label)).filter(Boolean) || [];
+  const swedish = locale.sv ? placesSv[place.id] : null;
+  const introduction = locale.sv && (swedish?.summary || nameNotesSv[place.id]?.note);
+  const featured = (swedish?.references || context?.references || [])
+    .map(label => references.find(ref => ref.readable === label)).filter(Boolean);
   // Short lists read in full on the overview. Longer ones lead with a few passages.
   const preview = references.length <= 12 ? references : featured.length ? featured : references.slice(0, 3);
   const visibleIds = new Set(visiblePlaces.map(item => item.id));
   const order = route ? route.locations.map(placeById).filter(item => item && visibleIds.has(item.id)) : visiblePlaces;
   const index = order.findIndex(item => item.id === place.id);
   const journey = route && {
-    ...route, position: route.locations.indexOf(place.id) + 1, open: state.journeyGuideOpen,
+    ...route, language: route.language || "en", position: route.locations.indexOf(place.id) + 1, open: state.journeyGuideOpen,
     stops: route.locations.map(id => ({ ...readerPlace(placeById(id)), visible: visibleIds.has(id) })),
     toggle() {
       state.journeyGuideOpen = !state.journeyGuideOpen;
@@ -2498,17 +2583,18 @@ function renderDetails(place, visiblePlaces) {
     place: {
       ...readerPlace(place), accessible: accessiblePlaceName(place),
       type: placeTypeLabel(place), variant: route ? "" : placeVariantLabel(place),
-      testaments: place.testaments.length === 2 ? "Old & New Testament"
-        : place.testaments.map(key => testamentMeta[key]?.label || key).join(", ") || "Related historical place"
+      testaments: place.testaments.length === 2 ? t("Old & New Testament", "Gamla och Nya testamentet")
+        : place.testaments.map(key => testamentLabel(key) || key).join(", ") || t("Related historical place", "Relaterad historisk plats")
     },
     illustration: place.id === "a15257a",
     tab: state.detailTab, onTab: tab => setDetailTab(tab, place, visiblePlaces),
-    context: context?.summary,
+    context: introduction || context?.summary,
+    contextLanguage: introduction ? "sv" : "en",
     passages: preview,
     references: readerReferences(place, visiblePlaces, references), evidence: locationEvidence(place),
     journey, related: storyRoutes.filter(item => item.locations.includes(place.id)), onRoute: handleRouteSelection,
     previous: readerPlace(order[index - 1]), next: index >= 0 ? readerPlace(order[index + 1]) : undefined,
-    position: index >= 0 ? `${formatNumber(index + 1)} of ${formatNumber(order.length)}` : `${formatNumber(order.length)} visible`,
+    position: index >= 0 ? `${formatNumber(index + 1)} ${t("of", "av")} ${formatNumber(order.length)}` : `${formatNumber(order.length)} ${t("visible", "synliga")}`,
     onPlace: selectPlaceFromDetailNav,
     fallback,
     onMap: fallback ? revealSearchResults : () => centerPlaceFromDetails(place.id)
@@ -2546,13 +2632,13 @@ function syncPlacesPanelContext(stackPlaces) {
   const inSearchMode = !inStackMode && Boolean(activeSearchLabel());
   const route = getActiveRoute();
   const filters = getActiveFilterTokens({ includeSearch: false });
-  const filterText = filters.length ? `Filters: ${filters.join(" · ")}` : "";
+  const filterText = filters.length ? `${t("Filters", "Filter")}: ${filters.join(" · ")}` : "";
   placesPanel.classList.toggle("is-search-mode", inSearchMode);
-  placesKicker.textContent = inStackMode ? "Same map point" : inSearchMode ? route ? "Search this journey" : "Search" : route ? "Journey guide" : "Current places";
-  placesTitle.textContent = inStackMode ? "Choose a place" : inSearchMode ? "Search results" : route ? "Journey stops" : "Place list";
+  placesKicker.textContent = inStackMode ? t("Same map point", "Samma kartpunkt") : inSearchMode ? route ? t("Search this journey", "Sök i resan") : t("Search", "Sök") : route ? t("Journey guide", "Reseguide") : t("Current places", "Aktuella platser");
+  placesTitle.textContent = inStackMode ? t("Choose a place", "Välj en plats") : inSearchMode ? t("Search results", "Sökresultat") : route ? t("Journey stops", "Resans stopp") : t("Place list", "Platslista");
   placesSearchForm.hidden = inStackMode;
   placesContextNote.textContent = inStackMode
-    ? `These ${formatNumber(stackPlaces.length)} visible places share this mapped coordinate.${filterText ? ` ${filterText}.` : ""}`
+    ? `${t(`These ${formatNumber(stackPlaces.length)} visible places share this mapped coordinate.`, `${formatNumber(stackPlaces.length)} platser delar den här kartpunkten.`)}${filterText ? ` ${filterText}.` : ""}`
     : [route?.title, filterText].filter(Boolean).join(" · ");
   placesContextNote.hidden = !placesContextNote.textContent;
   placesClearFilters.hidden = inStackMode || !filters.length;
@@ -2564,8 +2650,8 @@ function syncPlacesPanelContext(stackPlaces) {
 function renderPlacesPanel(visiblePlaces = visiblePlacesCache) {
   const search = Boolean(activeSearchLabel());
   const choices = [
-    ...(search ? [{ value: "auto", label: "Best match" }] : []),
-    { value: "references", label: "Most references" }, { value: "name", label: "Name, A–Z" }
+    ...(search ? [{ value: "auto", label: t("Best match", "Bästa träff") }] : []),
+    { value: "references", label: t("Most references", "Flest bibelställen") }, { value: "name", label: t("Name, A–Z", "Namn, A–Ö") }
   ];
   const optionMarkup = choices.map(({ value, label }) => `<option value="${value}">${label}</option>`).join("");
   if (placeOrderSelect.innerHTML !== optionMarkup) placeOrderSelect.innerHTML = optionMarkup;
@@ -2656,7 +2742,7 @@ function renderPlaceList(visiblePlaces) {
     observePlaceListMore(null);
     placeListRenderKey = "";
     state.placeListLimit = PLACE_LIST_PAGE_SIZE;
-    listCounter.textContent = `0 ${noun}s`;
+    listCounter.textContent = pluralize(0, noun);
     const query = activeSearchLabel();
     const focusResults = () => (placeList.querySelector("[data-place]") || placesClose).focus({ preventScroll: true });
     updateList({
@@ -2691,15 +2777,15 @@ function renderPlaceList(visiblePlaces) {
   const selectedIndex = visiblePlaces.findIndex((place) => place.id === state.selectedId);
   listCounter.textContent = pluralize(visiblePlaces.length, noun);
   updateList({
-    label: activeCoordinateStackKey ? "Places at this map point"
-      : activeSearchLabel() ? "Search results" : route ? "Journey stops" : "Current places",
+    label: activeCoordinateStackKey ? t("Places at this map point", "Platser vid samma kartpunkt")
+      : activeSearchLabel() ? t("Search results", "Sökresultat") : route ? t("Journey stops", "Resans stopp") : t("Current places", "Aktuella platser"),
     pinned: selectedIndex >= renderedCount ? { item: placeEntry(visiblePlaces[selectedIndex]), index: selectedIndex } : undefined,
     rows: visibleSlice.map(placeEntry), total: visiblePlaces.length, selected: state.selectedId,
     select: selectPlaceFromList,
     next: Math.min(PLACE_LIST_PAGE_SIZE, hidden),
     load: () => extendPlaceList({ restoreFocusToLoadMore: true }),
-    end: activeCoordinateStackKey ? `${listCounter.textContent} at this map point.`
-      : route ? `${listCounter.textContent} in this journey.` : `Showing all ${listCounter.textContent}.`
+    end: activeCoordinateStackKey ? `${listCounter.textContent} ${t("at this map point.", "vid den här kartpunkten.")}`
+      : route ? `${listCounter.textContent} ${t("in this journey.", "på resan.")}` : `${t("Showing all", "Visar alla")} ${listCounter.textContent}.`
   });
   observePlaceListMore(document.getElementById("placeListMore"));
 }
@@ -2714,6 +2800,12 @@ function summaryAnnouncementFor(visiblePlaces) {
   const route = getActiveRoute();
   const noun = route ? "stop" : "place";
   const query = activeSearchLabel();
+  if (locale.sv) {
+    const total = pluralize(visiblePlaces.length, noun);
+    if (query) return visiblePlaces.length ? `${total} matchar ”${query}”. Öppna listan för mer information.`
+      : `Inga träffar för ”${query}”. Prova ett annat namn eller bibelställe, eller återställ filtren.`;
+    if (hasActivePlaceFilters()) return `${total} matchar filtren.`;
+  }
   if (query) {
     if (!visiblePlaces.length) {
       const filterContext = hasActivePlaceFilters() ? " with the current filters" : "";
@@ -2726,7 +2818,7 @@ function summaryAnnouncementFor(visiblePlaces) {
   if (hasActivePlaceFilters()) {
     return `${pluralize(visiblePlaces.length, noun)} ${visiblePlaces.length === 1 ? "matches" : "match"} the current filters.`;
   }
-  return route ? route.description : "All mapped OpenBible places are visible.";
+  return route ? route.description : t("All mapped OpenBible places are visible.", "Alla kartlagda platser från OpenBible visas.");
 }
 
 function updateSummaryAnnouncement(visiblePlaces, { immediate = false } = {}) {
@@ -2758,18 +2850,19 @@ function renderSummary(visiblePlaces, { immediate = true } = {}) {
   document.getElementById("mapSearchWholeAtlas").hidden = !canSearchAtlas;
   document.getElementById("resetMapFilters").hidden = canSearchAtlas;
   document.getElementById("mapContextText").textContent = routeWithoutStops
-    ? `No stops in “${route.title}” match the current search or filters.`
-    : "No places match the current search or filters.";
-  document.getElementById("mapTitle").textContent = route?.title || (query ? "Places matching your search" : "Explore the biblical world");
+    ? t(`No stops in “${route.title}” match the current search or filters.`, `Inga stopp i ”${route.title}” matchar sökningen eller filtren.`)
+    : t("No places match the current search or filters.", "Inga platser matchar sökningen eller filtren.");
+  document.getElementById("mapTitle").textContent = route?.title || (query ? t("Places matching your search", "Platser som matchar sökningen") : t("Explore the biblical world", "Utforska Bibelns värld"));
+  document.getElementById("mapTitle").lang = route ? route.language || "en" : locale.language;
   zoomHome.disabled = !mapLoaded || !visiblePlaces.length;
-  const fitLabel = route && !routeWithoutStops ? "Fit journey stops" : query || hasActivePlaceFilters() ? "Fit matching places" : "Fit all places";
+  const fitLabel = route && !routeWithoutStops ? t("Fit journey stops", "Visa resans alla stopp") : query || hasActivePlaceFilters() ? t("Fit matching places", "Visa matchande platser") : t("Fit all places", "Visa alla platser");
   zoomHome.setAttribute("aria-label", fitLabel);
   zoomHome.title = fitLabel;
-  visibleCount.textContent = visiblePlaces.length.toLocaleString("en-US");
-  document.getElementById("placesToggleLabel").textContent = route ? "Stops" : "Places";
+  visibleCount.textContent = formatNumber(visiblePlaces.length);
+  document.getElementById("placesToggleLabel").textContent = route ? t("Stops", "Stopp") : t("Places", "Platser");
   placesToggle.setAttribute(
     "aria-label",
-    `${route ? "Stops" : "Places"} ${formatNumber(visiblePlaces.length)}: ${query ? "open search results" : route ? "open journey stops" : "open place list"}`
+    `${route ? t("Stops", "Stopp") : t("Places", "Platser")} ${formatNumber(visiblePlaces.length)}: ${query ? t("open search results", "öppna sökresultat") : route ? t("open journey stops", "öppna resans stopp") : t("open place list", "öppna platslistan")}`
   );
   listCounter.textContent = pluralize(visiblePlaces.length, route ? "stop" : "place");
 
@@ -2781,31 +2874,35 @@ function syncDocumentTitle() {
   const route = getActiveRoute();
   const query = activeSearchLabel();
   const shortQuery = Array.from(query).length > 60 ? `${Array.from(query).slice(0, 57).join("")}…` : query;
-  const context = route?.title || (query ? `Search: ${shortQuery}` : "");
+  const context = route?.title || (query ? `${t("Search", "Sök")}: ${shortQuery}` : "");
   const title = [selected ? displayPlaceName(selected) : "", context].filter(Boolean).join(" · ");
-  document.title = title ? `${title} | Bible Map` : "Bible Map | Atlas of the biblical world";
+  document.title = title ? `${title} | ${t("Bible Map", "Bibelkartan")}` : t("Bible Map | Atlas of the biblical world", "Bibelkartan | Atlas över Bibelns värld");
 }
 
 function renderMapLegend(route) {
-  const nextKey = route?.id || "atlas";
+  const nextKey = `${locale.language}:${route?.id || "atlas"}`;
   if (mapLegendBody.dataset.context === nextKey) return;
   mapLegendBody.dataset.context = nextKey;
   document.querySelector(".legend-summary-dots").hidden = Boolean(route);
-  mapLegendBody.innerHTML = route ? `
-    <div class="journey-key-row"><span class="legend-step-marker" aria-hidden="true">1</span><p>Numbers follow the journey's stop list. Select a stop to explore it.</p></div>
-    <div class="journey-key-row"><span class="legend-stop-group" aria-hidden="true">3<small>stops</small></span><p>Nearby stops share a group. Select it to zoom in; stops at the same point open a list.</p></div>
-    <div class="journey-key-row"><span class="legend-route-line" aria-hidden="true"></span><p>Dashed lines connect selected places schematically. They do not trace an exact historical path.</p></div>
-    <p class="legend-caveat">Clay highlights your selected stop. Open the place for its location confidence.</p>
-    ${mapKeyboardHint}
-  ` : atlasLegendMarkup;
+  if (!route) {
+    mapLegendBody.replaceChildren(...atlasLegendNodes);
+    return;
+  }
+  mapLegendBody.innerHTML = `
+    <div class="journey-key-row"><span class="legend-step-marker" aria-hidden="true">1</span><p>${t("Numbers follow the journey's stop list. Select a stop to explore it.", "Siffrorna visar resans stopp i ordning. Välj ett stopp för att läsa mer.")}</p></div>
+    <div class="journey-key-row"><span class="legend-stop-group" aria-hidden="true">3<small>${t("stops", "stopp")}</small></span><p>${t("Nearby stops share a group. Select it to zoom in; stops at the same point open a list.", "Närliggande stopp visas i en grupp. Välj gruppen för att zooma in. Stopp på samma punkt visas i en lista.")}</p></div>
+    <div class="journey-key-row"><span class="legend-route-line" aria-hidden="true"></span><p>${t("Dashed lines connect selected places schematically. They do not trace an exact historical path.", "Streckade linjer visar ordningen mellan stoppen. Den historiska färdvägen kan ha sett annorlunda ut.")}</p></div>
+    <p class="legend-caveat">${t("Clay highlights your selected stop. Open the place for its location confidence.", "Det valda stoppet markeras i terrakotta. Öppna platsen för att se hur säkert den har identifierats.")}</p>
+    ${keyboardHint.outerHTML}
+  `;
 }
 
 function renderMobilePlaceSummary(place) {
   if (!place) {
     mobilePlaceSummary.disabled = true;
-    mobilePlaceSummaryTitle.textContent = "No selected place";
-    mobilePlaceSummaryMeta.textContent = "Adjust filters or select a visible map point.";
-    mobilePlaceSummaryAction.textContent = "Unavailable";
+    mobilePlaceSummaryTitle.textContent = t("No selected place", "Ingen plats vald");
+    mobilePlaceSummaryMeta.textContent = t("Adjust filters or select a visible map point.", "Ändra filtren eller välj en punkt på kartan.");
+    mobilePlaceSummaryAction.textContent = t("Unavailable", "Ej tillgänglig");
     mobilePlaceSummary.removeAttribute("aria-label");
     return;
   }
@@ -2816,10 +2913,10 @@ function renderMobilePlaceSummary(place) {
   mobilePlaceSummary.disabled = false;
   mobilePlaceSummaryTitle.textContent = displayPlaceName(place);
   const types = place.types.filter(type => type !== "special");
-  const kind = types.length > 2 ? "Multiple types" : types.map(typeLabel).join(" / ") || placeTypeLabel(place);
+  const kind = types.length > 2 ? t("Multiple types", "Flera typer") : types.map(typeLabel).join(" / ") || placeTypeLabel(place);
   mobilePlaceSummaryMeta.textContent = routePosition >= 0
-    ? `Stop ${routePosition + 1} of ${route.locations.length} · ${route.title}`
-    : `${kind} · ${confidenceLabel(place.confidence)} confidence · ${summary.total ? pluralize(summary.total, "verse") : "No verses"}`;
+    ? `${t("Stop", "Stopp")} ${routePosition + 1} ${t("of", "av")} ${route.locations.length} · ${route.title}`
+    : `${kind} · ${confidenceLabel(place.confidence)} ${t("confidence", "säkerhet")} · ${summary.total ? pluralize(summary.total, "verse") : t("No verses", "Inga verser")}`;
 }
 
 function renderAbout() {
@@ -2840,13 +2937,14 @@ function textFieldMentionsName(value) {
   return false;
 }
 
-function localizeBaseMapToEnglish() {
+function localizeBaseMap() {
   if (!map) return;
   const style = map.getStyle();
   if (!style || !Array.isArray(style.layers)) return;
 
-  const englishExpression = [
+  const labelExpression = [
     "coalesce",
+    ...(locale.sv ? [["get", "name:sv"]] : []),
     ["get", "name:en"],
     ["get", "name:latin"],
     ["get", "name_int"],
@@ -2859,7 +2957,7 @@ function localizeBaseMapToEnglish() {
     const textField = layer.layout && layer.layout["text-field"];
     if (!textFieldMentionsName(textField)) return;
     try {
-      map.setLayoutProperty(layer.id, "text-field", englishExpression);
+      map.setLayoutProperty(layer.id, "text-field", labelExpression);
     } catch (error) {
       // Some vendor style layers do not accept late text-field changes.
     }
@@ -2926,30 +3024,34 @@ function focusMapViewControl() {
   target?.focus({ preventScroll: true });
 }
 
+function mapViewLabel(view) {
+  return view.id === "satellite" ? t(view.label, "Satellit") : view.label;
+}
+
 function beginMapViewLoadAnnouncement() {
   const view = mapViewById(state.mapView);
   const overlay = activeMapViewOverlay();
 
   if (!overlay) {
     pendingMapViewSourceId = null;
-    announceMapView(`${view.label} view selected.`);
+    announceMapView(`${mapViewLabel(view)} ${t("view selected.", "har valts.")}`);
     return;
   }
 
   pendingMapViewSourceId = overlay.sourceId;
   if (map?.isSourceLoaded(overlay.sourceId)) {
     pendingMapViewSourceId = null;
-    announceMapView(`${view.label} view ready.`);
+    announceMapView(`${mapViewLabel(view)} ${t("view ready.", "är klar.")}`);
     return;
   }
-  announceMapView(`Loading ${view.label.toLowerCase()} view.`);
+  announceMapView(t(`Loading ${view.label.toLowerCase()} view.`, `Laddar ${mapViewLabel(view).toLowerCase()}.`));
 }
 
 function syncMapLabelPalette() {
   if (!mapLoaded || !map || !map.getLayer(LABEL_LAYER_ID)) return;
   const satellite = state.mapView === "satellite";
   const selectedPlace = placeById(state.selectedId);
-  applyAtlasLabelTheme(map, satellite, Boolean(getActiveRoute()), selectedPlace ? displayPlaceName(selectedPlace) : "");
+  applyAtlasLabelTheme(map, satellite, Boolean(getActiveRoute()), selectedPlace ? displayPlaceName(selectedPlace) : "", locale.language);
   applyBiblicalLabelTheme(map, satellite);
 }
 
@@ -3004,7 +3106,7 @@ function ensurePlaceLayers() {
   map.addSource(SOURCE_ID, atlasSource());
   map.addSource(COORDINATE_STACK_SOURCE_ID, { type: "geojson", data: featureCollection() });
   atlasLayers({
-    placeCount: allPlaces.length, mobile: isMobileLayout(),
+    language: locale.language, placeCount: allPlaces.length, mobile: isMobileLayout(),
     confidenceColors: Object.fromEntries(confidenceOrder.map((key) => [key, confidenceMeta[key].color]))
   }).forEach((layer) => map.addLayer(layer));
 
@@ -3070,7 +3172,7 @@ function ensureRouteLayers() {
   map.addSource(ROUTE_STOP_SOURCE_ID, {
     type: "geojson", data: featureCollection()
   });
-  journeyLayers().forEach((layer) => map.addLayer(layer));
+  journeyLayers(locale.language).forEach((layer) => map.addLayer(layer));
   map.on("click", ROUTE_STOP_HIT_LAYER_ID, (event) => {
     const feature = nearestMapFeature(event.features, event.point);
     if (!feature) return;
@@ -3219,6 +3321,17 @@ function collapseCompactMapAttribution() {
   attribution.classList.remove("maplibregl-compact-show");
 }
 
+function localizeAttribution() {
+  const control = map?.getContainer().querySelector(".maplibregl-ctrl-attrib");
+  const button = control?.querySelector("summary");
+  if (button) {
+    button.title = t("Toggle attribution", "Visa eller dölj kartkällor");
+    button.setAttribute("aria-label", button.title);
+  }
+  const note = control?.querySelector(".map-attribution-link .sr-only");
+  if (note) note.textContent = t("opens in a new tab", "öppnas i en ny flik");
+}
+
 function configureMapAccessibility() {
   if (!map) return;
   const canvas = map.getCanvas();
@@ -3259,6 +3372,11 @@ function initializeMap() {
   });
   const mapInstance = map;
   configureMapAccessibility();
+  localizeAttribution();
+  // MapLibre replaces the attribution contents when visible sources change.
+  map.on("data", event => {
+    if (event.dataType === "style" || ["metadata", "visibility"].includes(event.sourceDataType)) localizeAttribution();
+  });
   map.addControl(new maplibregl.ScaleControl({ maxWidth: 110, unit: "metric" }), "bottom-left");
   map.on("movestart", (event) => {
     if (map === mapInstance && event.originalEvent) mapFrameIntent = null;
@@ -3281,7 +3399,7 @@ function initializeMap() {
   map.on("style.load", () => {
     if (map !== mapInstance) return;
     applyAtlasMapTheme(map);
-    localizeBaseMapToEnglish();
+    localizeBaseMap();
   });
 
   map.on("load", () => {
@@ -3299,7 +3417,7 @@ function initializeMap() {
     const visiblePlaces = getVisiblePlaces();
     renderMap(visiblePlaces);
     if (state.mapView !== DEFAULT_MAP_VIEW_ID) beginMapViewLoadAnnouncement();
-    else announceMapView("Atlas view ready.");
+    else announceMapView(t("Atlas view ready.", "Atlasen är klar."));
     if (urlFramePending) frameCurrentUrlState(false);
   });
 
@@ -3313,7 +3431,7 @@ function initializeMap() {
     if (!pendingMapViewSourceId || event.sourceId !== pendingMapViewSourceId || !event.isSourceLoaded) return;
     failedMapViewSourceIds.delete(event.sourceId);
     pendingMapViewSourceId = null;
-    announceMapView(`${mapViewById(state.mapView).label} view ready.`);
+    announceMapView(`${mapViewLabel(mapViewById(state.mapView))} ${t("view ready.", "är klar.")}`);
   });
 
   map.on("error", (event) => {
@@ -3335,9 +3453,9 @@ function initializeMap() {
       state.mapView = DEFAULT_MAP_VIEW_ID;
       applyMapView();
       requestUrlSync("replace");
-      announceMapView(`${failedView.label} tiles are unavailable. Atlas has been restored; select ${failedView.label} to retry.`, {
+      announceMapView(t(`${failedView.label} tiles are unavailable. Atlas has been restored; select ${failedView.label} to retry.`, `${mapViewLabel(failedView)} kunde inte laddas. Atlas visas igen. Välj ${mapViewLabel(failedView)} för att försöka igen.`), {
         visible: true,
-        compactMessage: `${failedView.label} unavailable. Atlas restored. Select ${failedView.label} to retry.`
+        compactMessage: t(`${failedView.label} unavailable. Atlas restored. Select ${failedView.label} to retry.`, `Atlas visas. Välj ${mapViewLabel(failedView)} för att försöka igen.`)
       });
     }
   });
@@ -3419,7 +3537,7 @@ function endSearchComposition(event) {
 
 function bindGlobalEvents() {
   mapViewDismiss.addEventListener("click", () => {
-    announceMapView(`${mapViewById(state.mapView).label} view selected.`);
+    announceMapView(`${mapViewLabel(mapViewById(state.mapView))} ${t("view selected.", "har valts.")}`);
     focusMapViewControl();
   });
   document.addEventListener("pointerdown", (event) => {
@@ -3648,7 +3766,7 @@ function bindGlobalEvents() {
 }
 
 function setPlaceControlsAvailable(available) {
-  for (const control of [searchInput, searchClear, filterToggle, routePickerButton, placesToggle, aboutToggle, shareButton]) {
+  for (const control of [searchInput, searchClear, filterToggle, routePickerButton, placesToggle, aboutToggle, shareButton, document.querySelector(".language-picker select")]) {
     control.disabled = !available;
   }
 }
@@ -3657,10 +3775,10 @@ function renderLoading() {
   setPlaceControlsAvailable(false);
   setMapControlsAvailable(false);
   mobilePlaceSummary.disabled = true;
-  mobilePlaceSummaryTitle.textContent = "Loading places";
-  mobilePlaceSummaryMeta.textContent = "Preparing the OpenBible data snapshot.";
-  mobilePlaceSummaryAction.textContent = "Loading";
-  updatePanel({ loading: true, status: "Loading places", message: "Preparing the atlas…" });
+  mobilePlaceSummaryTitle.textContent = t("Loading places", "Laddar platser");
+  mobilePlaceSummaryMeta.textContent = t("Preparing the OpenBible data snapshot.", "Förbereder data från OpenBible.");
+  mobilePlaceSummaryAction.textContent = t("Loading", "Laddar");
+  updatePanel({ loading: true, status: t("Loading places", "Laddar platser"), message: t("Preparing the atlas…", "Förbereder atlasen…") });
   syncPlaceSheetSummaryState();
   syncPlaceDetailSurface();
 }
@@ -3690,11 +3808,11 @@ async function boot() {
     await loadOpenBibleData();
   } catch (error) {
     mobilePlaceSummary.disabled = true;
-    mobilePlaceSummaryTitle.textContent = "Data unavailable";
-    mobilePlaceSummaryMeta.textContent = "The OpenBible data snapshot could not load.";
-    mobilePlaceSummaryAction.textContent = "Unavailable";
-    updatePanel({ status: "Data unavailable", message: "The place data could not load. Check your connection and try again." });
-    setMapFallback("The OpenBible data snapshot could not load.");
+    mobilePlaceSummaryTitle.textContent = t("Data unavailable", "Data saknas");
+    mobilePlaceSummaryMeta.textContent = t("The OpenBible data snapshot could not load.", "Det gick inte att läsa in data från OpenBible.");
+    mobilePlaceSummaryAction.textContent = t("Unavailable", "Ej tillgänglig");
+    updatePanel({ status: t("Data unavailable", "Data saknas"), message: t("The place data could not load. Check your connection and try again.", "Det gick inte att läsa in platserna. Kontrollera anslutningen och försök igen.") });
+    setMapFallback(t("The OpenBible data snapshot could not load.", "Det gick inte att läsa in data från OpenBible."));
     syncPlaceSheetSummaryState();
     syncPlaceDetailSurface();
     return;

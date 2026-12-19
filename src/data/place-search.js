@@ -1,3 +1,8 @@
+import { locationSv } from "../locales/location-sv.js";
+import { addressText, displayAddress, swedishBookNames } from "../locales/locale.js";
+import { journeysSv, nameNotesSv, placesSv, typesSv } from "../locales/sv.js";
+import { bookOrder, storyRoutes } from "./atlas-data.js";
+
 const FIELD_PRIORITY = {
   name: 0,
   alias: 20,
@@ -18,6 +23,11 @@ const REASON_LABELS = {
   alternative: "Alternative candidate",
   type: "Place type",
   journey: "Journey"
+};
+
+const SWEDISH_REASONS = {
+  name: "Platsnamn", alias: "Även kallad", modern: "Nutida plats", book: "Bibelbok",
+  reference: "Bibelställe", alternative: "Alternativ plats", type: "Platstyp", journey: "Resa"
 };
 
 const IDENTITY_FIELDS = new Set(["name", "alias"]);
@@ -53,7 +63,7 @@ function compactBookAlias(value) {
   return String(value || "").replace(/\s+/g, "");
 }
 
-function addEntry(entries, seen, kind, value, { searchValues = [], detail = "", weight = 0 } = {}) {
+function addEntry(entries, seen, kind, value, { searchValues = [], detail = "", weight = 0, osis } = {}) {
   const displayValue = String(value || "").trim();
   if (!displayValue) return;
 
@@ -73,18 +83,22 @@ function addEntry(entries, seen, kind, value, { searchValues = [], detail = "", 
     value: displayValue,
     detail,
     normalizedValues,
+    ...(osis && { osis: osis.toLowerCase() }),
     priority: FIELD_PRIORITY[kind],
     weight
   });
 }
 
-export function createPlaceSearchIndex(place, { displayName = place?.name || "", routes = [] } = {}) {
+export function createPlaceSearchIndex(place, { displayName = place?.name || "", routes = [], language = "en" } = {}) {
+  const sv = language === "sv";
+  const localized = placesSv[place.id];
   const entries = [];
   const seen = new Set();
-  const canonicalNames = [displayName, place?.name].filter(Boolean);
+  const canonicalNames = [displayName, place?.name, place?.name?.replace(/ \d+$/, ""), localized?.name].filter(Boolean);
   addEntry(entries, seen, "name", displayName || place?.name, { searchValues: canonicalNames });
 
   const canonicalNormalized = new Set(canonicalNames.map(normalizeSearchText));
+  for (const alias of localized?.aliases || nameNotesSv[place.id]?.aliases || []) addEntry(entries, seen, "alias", alias);
   Object.entries(place?.translationNameCounts || {})
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "en"))
     .forEach(([name, count]) => {
@@ -94,7 +108,8 @@ export function createPlaceSearchIndex(place, { displayName = place?.name || "",
 
   const modernName = place?.bestIdentification?.modern?.name || place?.bestIdentification?.name;
   if (modernName && !canonicalNormalized.has(normalizeSearchText(modernName))) {
-    addEntry(entries, seen, "modern", modernName);
+    const translated = locationSv(modernName);
+    addEntry(entries, seen, "modern", sv ? translated : modernName, { searchValues: [modernName, translated] });
   }
 
   const bookCounts = new Map();
@@ -108,22 +123,21 @@ export function createPlaceSearchIndex(place, { displayName = place?.name || "",
       bookCounts.set(bookKey, current);
     }
 
-    const fullReference = referenceDisplay(reference);
-    addEntry(entries, seen, "reference", fullReference, {
-      searchValues: [reference.readable, reference.osis]
-    });
+    const [label, ...searchValues] = referenceSearchValues(reference, language);
+    addEntry(entries, seen, "reference", label, { searchValues, osis: reference.osis });
   });
 
   [...bookCounts.values()]
     .sort((a, b) => b.count - a.count || a.bookLabel.localeCompare(b.bookLabel, "en"))
     .forEach((book) => {
-      addEntry(entries, seen, "book", book.bookLabel, {
+      const labels = swedishBookNames[book.bookId] || [];
+      addEntry(entries, seen, "book", sv && labels.length ? labels[0] : book.bookLabel, {
         searchValues: [
-          book.bookId,
+          book.bookId, book.bookLabel, ...labels, ...labels.map(compactBookAlias),
           compactBookAlias(book.bookId),
           compactBookAlias(book.bookLabel)
         ],
-        detail: pluralize(book.count, "reference"),
+        detail: sv ? `${book.count} ${book.count === 1 ? "bibelställe" : "bibelställen"}` : pluralize(book.count, "reference"),
         weight: -book.count
       });
     });
@@ -133,26 +147,62 @@ export function createPlaceSearchIndex(place, { displayName = place?.name || "",
     if (!candidateName) return;
     const normalizedCandidate = normalizeSearchText(candidateName);
     if (canonicalNormalized.has(normalizedCandidate) || normalizedCandidate === normalizeSearchText(modernName)) return;
-    addEntry(entries, seen, "alternative", candidateName, {
-      searchValues: [candidate.name, candidate.modern?.name],
-      detail: candidate.confidence ? `${titleCase(candidate.confidence)} confidence` : ""
+    const translated = locationSv(candidateName);
+    addEntry(entries, seen, "alternative", sv ? translated : candidateName, {
+      searchValues: [candidate.name, candidate.modern?.name, candidateName, translated],
+      detail: !sv && candidate.confidence ? `${titleCase(candidate.confidence)} confidence` : ""
     });
   });
 
   (place?.types || []).forEach((type) => {
-    addEntry(entries, seen, "type", titleCase(type));
+    addEntry(entries, seen, "type", sv ? typesSv[type] || titleCase(type) : titleCase(type), { searchValues: [type, typesSv[type]] });
   });
 
   routes.forEach((route) => {
     const stopIndex = route.locations?.indexOf(place?.id) ?? -1;
     if (stopIndex === -1) return;
     addEntry(entries, seen, "journey", route.title, {
-      detail: `Stop ${stopIndex + 1} of ${route.locations.length}`,
+      searchValues: [journeysSv[route.id]?.title, storyRoutes.find(item => item.id === route.id)?.title],
+      detail: sv ? `Stopp ${stopIndex + 1} av ${route.locations.length}` : `Stop ${stopIndex + 1} of ${route.locations.length}`,
       weight: stopIndex
     });
   });
 
+  if (sv) entries.forEach(entry => { entry.label = SWEDISH_REASONS[entry.kind]; });
   return entries;
+}
+
+// Canonical dotted IDs always address the imported record. Human-readable
+// chapter and verse queries follow the current translation instead.
+const osisBooks = new Set(bookOrder.map(id => id.replaceAll(" ", "").toLowerCase()));
+export function sourceOsis(value) {
+  const match = String(value).trim().toLowerCase().match(/^([1-3]?[a-z]+)\.\d+\.\d+$/);
+  return match && osisBooks.has(match[1]) ? match[0] : null;
+}
+
+export function normalizeReferenceQuery(value) {
+  return normalizeSearchText(String(value ?? "")
+    .replace(/(\p{L})(\d)/gu, "$1 $2")
+    .replace(/([1-5])(?=\p{L})/gu, "$1 "));
+}
+
+// Keep ambiguous abbreviations such as Ps in the displayed numbering.
+// Unambiguous titles like Psalms and Psaltaren work in either interface.
+export function referenceSearchValues(reference, language) {
+  const english = [referenceDisplay(reference), reference.readable, reference.osis].filter(Boolean);
+  const names = swedishBookNames[reference.bookId] || [];
+  const target = displayAddress(reference, "sv");
+  const translated = names.map(name => name + addressText(target));
+  if (target.endVerse) {
+    translated.push(...names.map(name => name + addressText({ chapter: target.chapter, verse: target.endVerse })));
+  }
+  const [primary, other] = language === "sv" ? [translated, english] : [english, translated];
+  if (target.chapter === reference.chapter && target.verse === reference.verse && !target.endVerse) {
+    return primary.concat(other);
+  }
+  const book = value => normalizeReferenceQuery(value).replace(/( \d+)+$/, "");
+  const used = new Set(primary.map(book));
+  return primary.concat(other.filter(value => !used.has(book(value))));
 }
 
 function hasNumericEdgeCollision(value, start, query) {
@@ -195,9 +245,12 @@ function identityPrefixQuality(value, query) {
 
 function bestEntryMatch(entries, query, { identityPrefixOnly = query.length <= 2 } = {}) {
   const matches = [];
+  const namedReference = /\p{L}/u.test(query) && looksLikeReferenceQuery(query);
   entries.forEach((entry) => {
     let quality = null;
     entry.normalizedValues.forEach((value) => {
+      // "Ob 1:1" must not find Job. "Joh 1:1" must not find 1 Joh.
+      if (namedReference && entry.kind === "reference" && !value.startsWith(query)) return;
       const nextQuality = identityPrefixOnly
         ? (value === query
           ? 0
@@ -237,7 +290,7 @@ function queryTerms(query) {
     const token = tokens[index];
     if (IGNORED_QUERY_TOKENS.has(token)) continue;
     const nextToken = tokens[index + 1];
-    if (/^[123]$/.test(token) && /^\p{L}+$/u.test(nextToken || "")) {
+    if (/^[1-5]$/.test(token) && /^\p{L}+$/u.test(nextToken || "")) {
       terms.push(`${token} ${nextToken}`);
       index += 1;
       continue;
@@ -250,14 +303,20 @@ function queryTerms(query) {
 function looksLikeReferenceQuery(query) {
   const tokens = query.split(" ").filter(Boolean);
   if (tokens.length >= 2 && tokens.every((token) => /^\p{N}+$/u.test(token))) return true;
-  return /^(?:[123]\s*)?\p{L}+(?:\s+\p{L}+)*\s+\p{N}+(?:\s+\p{N}+)?$/u.test(query);
+  return /^(?:[1-5]\s*)?\p{L}+(?:\s+\p{L}+)*\s+\p{N}+(?:\s+\p{N}+)?$/u.test(query);
 }
 
 export function matchPlaceSearch(entries, rawQuery) {
-  const query = normalizeSearchText(rawQuery);
+  const query = normalizeReferenceQuery(rawQuery);
   if (!query) return null;
   const terms = queryTerms(query);
   if (!terms.length) return null;
+
+  const osis = sourceOsis(rawQuery);
+  if (osis) {
+    const entry = entries.find(item => item.osis === osis);
+    return entry ? { query, score: entry.priority, tieBreaker: entry.weight, reasons: [reasonForEntry(entry)] } : null;
+  }
 
   const directMatch = bestEntryMatch(entries, query);
   if (directMatch) {

@@ -93,7 +93,7 @@ export const storyRoutes = [
     title: "Toward Jerusalem",
     subtitle: "Capernaum, Galilee, Jericho, Bethany, Jerusalem",
     description: "Traces a compact view of the movement from Galilee toward Jerusalem in the Gospel narratives.",
-    locations: ["af2161c", "a9cf1e8", "a231f80", "a4f35bc", "a15257a"],
+    locations: ["af2161c", "a9cf1e8", "aaf03fa", "a4f35bc", "a15257a"],
     color: "#2f7476"
   },
   {

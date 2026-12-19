@@ -1,7 +1,7 @@
+import { useLocale } from "./mount";
 import { ArrowRight, ChevronRight, Search } from "lucide-react";
 import { clsx } from "clsx";
 import { Button } from "./ui/button";
-import { count } from "./references";
 
 type Reason = { label: string; value: string; detail?: string };
 export type Entry = {
@@ -17,6 +17,7 @@ export type Entry = {
 type Selection = { selected: string | null; select: (id: string) => void };
 type Row = Selection & { item: Entry; index: number; directory?: boolean };
 export function PlaceRow({ item, index, selected, select, directory }: Row) {
+  const { t, count, number } = useLocale();
   const active = selected === item.id;
   const extra = item.reasons.length - 2;
   return (
@@ -32,7 +33,10 @@ export function PlaceRow({ item, index, selected, select, directory }: Row) {
       onClick={() => select(item.id)}
     >
       {item.step > 0 ? (
-        <span className="place-step" aria-label={"Stop " + item.step}>
+        <span
+          className="place-step"
+          aria-label={t("Stop ", "Stopp ") + item.step}
+        >
           {item.step}
         </span>
       ) : (
@@ -46,7 +50,8 @@ export function PlaceRow({ item, index, selected, select, directory }: Row) {
         <strong>{item.name}</strong>
         <small>
           {item.type}
-          {!directory && " · " + item.confidence + " confidence"}
+          {!directory &&
+            " · " + item.confidence + t(" confidence", " säkerhet")}
           {item.variant && " · " + item.variant}
         </small>
         {item.reasons.slice(0, 2).map((reason, i) => (
@@ -55,7 +60,10 @@ export function PlaceRow({ item, index, selected, select, directory }: Row) {
             {reason.value}
             {reason.detail && " · " + reason.detail}
             {i === 1 && extra > 0 && (
-              <span className="place-match-more"> · +{extra} more</span>
+              <span className="place-match-more">
+                {" "}
+                · +{extra} {t("more", "till")}
+              </span>
             )}
           </span>
         ))}
@@ -67,8 +75,12 @@ export function PlaceRow({ item, index, selected, select, directory }: Row) {
         </>
       ) : (
         <span className="place-books">
-          <strong>{item.verses.toLocaleString("en-US")}</strong>
-          <small>{item.verses === 1 ? "reference" : "references"}</small>
+          <strong>{number(item.verses)}</strong>
+          <small>
+            {item.verses === 1
+              ? t("reference", "bibelställe")
+              : t("references", "bibelställen")}
+          </small>
         </span>
       )}
     </button>
@@ -100,21 +112,29 @@ function NoMatches({
   leave,
   suggest,
 }: Empty) {
+  const { t } = useLocale();
   return (
     <div className="empty-state place-list-empty">
       <h3>
         {query
-          ? "No matches for “" + query + "”"
-          : "No matching " + (journey ? "stops" : "places")}
+          ? t("No matches for “", "Inga träffar för ”") + query + "”"
+          : t("No matching ", "Inga matchande ") +
+            (journey ? t("stops", "stopp") : t("places", "platser"))}
       </h3>
       <p>
         {query
-          ? "Try a shorter name, a modern location, or a reference such as John 4:5."
-          : "Try a different combination of filters."}
+          ? t(
+              "Try a shorter name, a modern location, or a reference such as John 4:5.",
+              "Prova ett kortare namn, en nutida plats eller ett bibelställe som Joh 4:5.",
+            )
+          : t(
+              "Try a different combination of filters.",
+              "Prova en annan kombination av filter.",
+            )}
       </p>
       {suggestions.length > 0 && (
         <div className="search-suggestions">
-          <h4>Similar place names</h4>
+          <h4>{t("Similar place names", "Liknande platsnamn")}</h4>
           {suggestions.map((name) => (
             <button
               type="button"
@@ -131,11 +151,13 @@ function NoMatches({
         </div>
       )}
       <Button variant="outline" id="emptyListReset" onClick={reset}>
-        Reset search & filters
+        {t("Reset search & filters", "Återställ sökning och filter")}
       </Button>
       {journey && (
         <Button variant="link" id="emptyJourneyExit" onClick={leave}>
-          {query ? "Search" : "Browse"} the whole atlas
+          {query
+            ? t("Search the whole atlas", "Sök i hela atlasen")
+            : t("Browse the whole atlas", "Visa hela atlasen")}
           <ArrowRight />
         </Button>
       )}
@@ -143,6 +165,7 @@ function NoMatches({
   );
 }
 export function PlaceList(view: ListProps | Empty) {
+  const { t, number } = useLocale();
   if ("query" in view) return <NoMatches {...view} />;
   const { label, rows, total, next, end, load, pinned, selected, select } =
     view;
@@ -168,8 +191,8 @@ export function PlaceList(view: ListProps | Empty) {
     <>
       {pinned && (
         <div className="place-list-pinned">
-          <p>Selected place</p>
-          <div role="list" aria-label="Selected place">
+          <p>{t("Selected place", "Vald plats")}</p>
+          <div role="list" aria-label={t("Selected place", "Vald plats")}>
             {row(pinned.item, pinned.index)}
           </div>
         </div>
@@ -185,9 +208,12 @@ export function PlaceList(view: ListProps | Empty) {
           onClick={load}
         >
           <span>
-            Showing {rows.length} of {total.toLocaleString("en-US")}
+            {t("Showing", "Visar")} {rows.length} {t("of", "av")}{" "}
+            {number(total)}
           </span>
-          <strong>Show next {next}</strong>
+          <strong>
+            {t("Show next", "Visa nästa")} {next}
+          </strong>
         </button>
       ) : (
         <p className="place-list-end">{end}</p>

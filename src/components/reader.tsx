@@ -1,3 +1,4 @@
+import { useLocale } from "./mount";
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,12 +13,7 @@ import { Disclosure, DisclosureScope } from "./ui/disclosure";
 import { Reveal } from "./ui/reveal";
 import { Button } from "./ui/button";
 import { Evidence, Confidence, type EvidenceProps } from "./evidence";
-import {
-  Passages,
-  References,
-  count,
-  type ReferencesProps,
-} from "./references";
+import { Passages, References, type ReferencesProps } from "./references";
 import { useRef, type ComponentProps } from "react";
 import jerusalem from "../assets/jerusalem.webp";
 
@@ -25,7 +21,7 @@ import jerusalem from "../assets/jerusalem.webp";
 export const detailTabs = ["overview", "references", "evidence"] as const;
 type ViewName = (typeof detailTabs)[number];
 type Place = { id: string; name: string };
-type Route = { id: string; title: string };
+type Route = { language?: string; id: string; title: string };
 type Journey = Route & {
   position: number;
   description: string;
@@ -45,6 +41,7 @@ type ReaderProps = {
   onTab: (value: ViewName) => void;
   illustration: boolean;
   context?: string;
+  contextLanguage?: string;
   passages: ComponentProps<typeof Passages>["items"];
   evidence: EvidenceProps;
   references: ReferencesProps;
@@ -72,6 +69,7 @@ export function EmptyReader({
   select: (id: string) => void;
   reset: () => void;
 }) {
+  const { t, count } = useLocale();
   return (
     <div className="empty-reader">
       <h2 className="detail-title">{title}</h2>
@@ -93,7 +91,9 @@ export function EmptyReader({
           ))}
         </div>
       ) : (
-        <Button onClick={reset}>Reset search & filters</Button>
+        <Button onClick={reset}>
+          {t("Reset search & filters", "Återställ sökning och filter")}
+        </Button>
       )}
     </div>
   );
@@ -103,8 +103,12 @@ function Guide({
   place,
   onPlace,
 }: Required<Pick<ReaderProps, "journey" | "place" | "onPlace">>) {
+  const { t } = useLocale();
   return (
-    <section className="journey-reader" aria-label="Journey navigation">
+    <section
+      className="journey-reader"
+      aria-label={t("Journey navigation", "Navigera mellan stopp")}
+    >
       <div className="journey-itinerary">
         <button
           className="journey-guide-toggle"
@@ -114,16 +118,20 @@ function Guide({
           onClick={j.toggle}
         >
           <span>
-            <small>Journey guide</small>
-            <strong>{j.title}</strong>
+            <small>{t("Journey guide", "Reseguide")}</small>
+            <strong lang={j.language}>{j.title}</strong>
           </span>
           <ChevronDown size={18} className="disclosure-icon" />
         </button>
         <div id="journeyGuideContent" hidden={!j.open}>
-          <p className="journey-description">{j.description}</p>
+          <p lang={j.language} className="journey-description">
+            {j.description}
+          </p>
           <p className="journey-map-note">
-            The map connects selected places schematically. The exact historical
-            path may differ.
+            {t(
+              "The map connects selected places schematically. The exact historical path may differ.",
+              "Linjerna visar i vilken ordning platserna besöks i guiden. Den historiska färdvägen kan ha sett annorlunda ut.",
+            )}
           </p>
           <ol className="journey-stops">
             {j.stops.map((stop, i) => (
@@ -137,7 +145,9 @@ function Guide({
                   <span>{i + 1}</span>
                   <span className="journey-stop-name">
                     {stop.name}
-                    {!stop.visible && <small>Hidden by filters</small>}
+                    {!stop.visible && (
+                      <small>{t("Hidden by filters", "Dolt av filter")}</small>
+                    )}
                   </span>
                 </button>
               </li>
@@ -145,7 +155,7 @@ function Guide({
           </ol>
           <Button variant="link" onClick={j.leave}>
             <ArrowLeft />
-            Back to atlas
+            {t("Back to atlas", "Tillbaka till atlasen")}
           </Button>
         </div>
       </div>
@@ -156,15 +166,16 @@ function Related({
   related,
   onRoute,
 }: Pick<ReaderProps, "related" | "onRoute">) {
+  const { t } = useLocale();
   return related.length ? (
-    <Disclosure title="Journeys through here">
+    <Disclosure title={t("Journeys through here", "Resor via den här platsen")}>
       {related.map((r) => (
         <button
           key={r.id}
           className="journey-link"
           onClick={() => onRoute(r.id)}
         >
-          {r.title}
+          <span lang={r.language || "en"}>{r.title}</span>
           <ArrowRight size={16} />
         </button>
       ))}
@@ -181,15 +192,24 @@ function Navigation({
   fallback,
   position,
 }: ReaderProps) {
+  const { t } = useLocale();
   const noun = journey ? "journey stop" : "visible place";
   return (
     <footer className="reader-footer">
       {(previous || next) && (
-        <nav aria-label={"Browse " + noun + "s"}>
+        <nav
+          aria-label={t(
+            "Browse " + noun + "s",
+            journey ? "Bläddra mellan stopp" : "Bläddra mellan platser",
+          )}
+        >
           <Button
             variant="outline"
             size="icon"
-            aria-label={"Previous " + noun}
+            aria-label={t(
+              "Previous " + noun,
+              journey ? "Föregående stopp" : "Föregående plats",
+            )}
             title={previous?.name}
             disabled={!previous}
             onClick={() => previous && onPlace(previous.id)}
@@ -199,7 +219,10 @@ function Navigation({
           <Button
             variant="outline"
             size="icon"
-            aria-label={"Next " + noun}
+            aria-label={t(
+              "Next " + noun,
+              journey ? "Nästa stopp" : "Nästa plats",
+            )}
             title={next?.name}
             disabled={!next}
             onClick={() => next && onPlace(next.id)}
@@ -212,17 +235,24 @@ function Navigation({
       <Button
         id="detailFocusButton"
         aria-label={
-          fallback ? "Browse places" : "Show on map: " + place.accessible
+          fallback
+            ? t("Browse places", "Visa platser")
+            : t("Show on map: ", "Visa på kartan: ") + place.accessible
         }
         onClick={onMap}
       >
         {fallback ? <List /> : <LocateFixed />}
-        <span>{fallback ? "Browse places" : "Show on map"}</span>
+        <span>
+          {fallback
+            ? t("Browse places", "Visa platser")
+            : t("Show on map", "Visa på kartan")}
+        </span>
       </Button>
     </footer>
   );
 }
 export function Reader(props: ReaderProps) {
+  const { t, count } = useLocale();
   const { tab, place: p, journey, illustration, references: r } = props;
   const title = useRef<HTMLHeadingElement>(null);
   const back = useRef<HTMLButtonElement>(null);
@@ -253,7 +283,7 @@ export function Reader(props: ReaderProps) {
               variant="link"
               onClick={() => openView("overview")}
             >
-              <ArrowLeft /> Back to overview
+              <ArrowLeft /> {t("Back to overview", "Tillbaka till översikten")}
             </Button>
           </div>
         )}
@@ -269,7 +299,11 @@ export function Reader(props: ReaderProps) {
         <div className="place-identity">
           <div className="place-eyebrow">
             <MapPin size={17} />
-            {journey && <>Stop {journey.position} · </>}
+            {journey && (
+              <>
+                {t("Stop", "Stopp")} {journey.position} ·{" "}
+              </>
+            )}
             {p.type} · {p.testaments}
           </div>
           <h2
@@ -291,10 +325,12 @@ export function Reader(props: ReaderProps) {
             {tab === "overview" ? (
               <>
                 <section className="place-context">
-                  {props.context && <p>{props.context}</p>}
+                  {props.context && (
+                    <p lang={props.contextLanguage}>{props.context}</p>
+                  )}
                   {r.total ? (
                     <>
-                      <h3>In Scripture</h3>
+                      <h3>{t("In Scripture", "I Bibeln")}</h3>
                       <Passages items={props.passages} />
                       {r.total > props.passages.length && (
                         <Button
@@ -302,13 +338,17 @@ export function Reader(props: ReaderProps) {
                           variant="link"
                           onClick={() => openView("references")}
                         >
-                          All {count(r.total, "reference")} <ArrowRight />
+                          {t("All", "Alla")} {count(r.total, "reference")}{" "}
+                          <ArrowRight />
                         </Button>
                       )}
                     </>
                   ) : (
                     <p className="detail-note">
-                      No verse references are listed for this place.
+                      {t(
+                        "No verse references are listed for this place.",
+                        "Det finns inga bibelställen för den här platsen.",
+                      )}
                     </p>
                   )}
                 </section>
@@ -318,7 +358,7 @@ export function Reader(props: ReaderProps) {
                     variant="link"
                     onClick={() => openView("evidence")}
                   >
-                    About this location <ChevronRight />
+                    {t("About this location", "Om platsen")} <ChevronRight />
                   </Button>
                   {!journey && <Related {...props} />}
                 </div>

@@ -46,7 +46,13 @@ export function atlasStackHitRadius(mobile) {
   return mobile ? ["interpolate", ["linear"], ["zoom"], 2, 22, 8, 27] : ["interpolate", ["linear"], ["zoom"], 2, 15, 8, 21];
 }
 
-export function atlasLayers({ placeCount, mobile, confidenceColors }) {
+export function clusterLabel(language) {
+  return ["case", ["!=", ["get", "sharedKey"], ""],
+    ["format", ["get", "selectedName"], {}],
+    ["format", ["get", "selectedName"], {}, language === "sv" ? "\ni gruppen" : "\nin this group", { "font-scale": .85 }]];
+}
+
+export function atlasLayers({ placeCount, mobile, confidenceColors, language = "en" }) {
   const id = ATLAS_LAYERS;
   const clustered = ["has", "point_count"];
   const single = ["==", ["get", "stackCount"], 1];
@@ -135,9 +141,7 @@ export function atlasLayers({ placeCount, mobile, confidenceColors }) {
       id: id.selectedClusterLabel, type: "symbol", source: ATLAS_SOURCE, filter: ["all", clustered, selectedCluster],
       layout: {
         ...selectedLabelLayout, "text-radial-offset": 3, "text-size": 13, "text-line-height": 1.1,
-        "text-field": ["case", ["!=", ["get", "sharedKey"], ""],
-          ["format", ["get", "selectedName"], {}],
-          ["format", ["get", "selectedName"], {}, "\nin this group", { "font-scale": .85 }]]
+        "text-field": clusterLabel(language)
       },
       paint: selectedLabelPaint
     },
