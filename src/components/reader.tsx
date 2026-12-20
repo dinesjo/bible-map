@@ -23,6 +23,7 @@ type ViewName = (typeof detailTabs)[number];
 type Place = { id: string; name: string };
 type Route = { language?: string; id: string; title: string };
 type Journey = Route & {
+  kind: "journey" | "collection";
   position: number;
   description: string;
   open: boolean;
@@ -107,7 +108,7 @@ function Guide({
   return (
     <section
       className="journey-reader"
-      aria-label={t("Journey navigation", "Navigera mellan stopp")}
+      aria-label={t("Guide navigation", "Navigera mellan stopp")}
     >
       <div className="journey-itinerary">
         <button
@@ -118,7 +119,11 @@ function Guide({
           onClick={j.toggle}
         >
           <span>
-            <small>{t("Journey guide", "Reseguide")}</small>
+            <small>
+              {j.kind === "collection"
+                ? t("Themed guide", "Temaguide")
+                : t("Journey guide", "Reseguide")}
+            </small>
             <strong lang={j.language}>{j.title}</strong>
           </span>
           <ChevronDown size={18} className="disclosure-icon" />
@@ -128,10 +133,15 @@ function Guide({
             {j.description}
           </p>
           <p className="journey-map-note">
-            {t(
-              "The map connects selected places schematically. The exact historical path may differ.",
-              "Linjerna visar i vilken ordning platserna besöks i guiden. Den historiska färdvägen kan ha sett annorlunda ut.",
-            )}
+            {j.kind === "collection"
+              ? t(
+                  "The numbers suggest a reading order. These places come from different episodes.",
+                  "Siffrorna visar en föreslagen läsordning. Platserna hör till olika berättelser.",
+                )
+              : t(
+                  "The map connects selected places schematically. The exact historical path may differ.",
+                  "Linjerna visar i vilken ordning platserna besöks i guiden. Den historiska färdvägen kan ha sett annorlunda ut.",
+                )}
           </p>
           <ol className="journey-stops">
             {j.stops.map((stop, i) => (
@@ -170,7 +180,7 @@ function Related({
   return related.length ? (
     <Disclosure
       memoryKey="journeys"
-      title={t("Journeys through here", "Resor via den här platsen")}
+      title={t("Guides featuring this place", "Guider där platsen ingår")}
     >
       {related.map((r) => (
         <button
@@ -196,7 +206,12 @@ function Navigation({
   position,
 }: ReaderProps) {
   const { t } = useLocale();
-  const noun = journey ? "journey stop" : "visible place";
+  const noun =
+    journey?.kind === "collection"
+      ? "guide stop"
+      : journey
+        ? "journey stop"
+        : "visible place";
   return (
     <footer className="reader-footer">
       {(previous || next) && (
@@ -319,7 +334,13 @@ export function Reader(props: ReaderProps) {
           </h2>
           {p.variant && <span className="detail-variant">{p.variant}</span>}
           {tab !== "references" && (
-            <Confidence data={props.evidence} placeName={p.name} />
+            <Confidence
+              data={props.evidence}
+              placeName={p.name}
+              showProposals={
+                tab === "overview" ? () => openView("evidence") : undefined
+              }
+            />
           )}
         </div>
         {journey && <Guide journey={journey} place={p} onPlace={openPlace} />}
@@ -333,7 +354,11 @@ export function Reader(props: ReaderProps) {
                   )}
                   {r.total ? (
                     <>
-                      <h3>{t("In Scripture", "I Bibeln")}</h3>
+                      <h3>
+                        {journey
+                          ? t("Read this episode", "Läs berättelsen")
+                          : t("In Scripture", "I Bibeln")}
+                      </h3>
                       <Passages items={props.passages} />
                       {r.total > props.passages.length && (
                         <Button

@@ -2,6 +2,154 @@
 // Each reference belongs to this exact ancient-place record in the pinned data.
 // Summaries describe the biblical narratives rather than archaeological claims.
 export const placeContext = {
+  a012705: {
+    summary: "Pharaoh dreams of cattle coming out of the Nile. In the account of the first plague in Egypt, the water of the Nile turns to blood.",
+    references: ["Gen 41:2", "Ex 2:3", "Ex 7:20"]
+  },
+  a3f5814: {
+    summary: "Genesis tells of both Abraham and Isaac staying in Gerar with a king named Abimelech in each account.",
+    references: ["Gen 20:1", "Gen 26:1"]
+  },
+  a079b21: {
+    summary: "Exodus names Rameses as one of Pharaoh’s storage cities and the departure point for the journey to Succoth.",
+    references: ["Ex 1:11", "Ex 12:37", "Num 33:3"]
+  },
+  aa28709: {
+    summary: "Succoth was a camp between Rameses and Etham on the way out of Egypt.",
+    references: ["Ex 12:37", "Ex 13:20"]
+  },
+  a05ebb7: {
+    summary: "Exodus describes a water shortage at Rephidim and a battle there with Amalek.",
+    references: ["Ex 17:1", "Ex 17:8"]
+  },
+  ac2cef0: {
+    summary: "Numbers places Kadesh in the wilderness of Zin. Miriam died and was buried there.",
+    references: ["Num 20:1", "Num 33:36"]
+  },
+  ab94aea: {
+    summary: "Joshua describes Israel’s camp at Gilgal near Jericho, where twelve stones marked the crossing of the Jordan.",
+    references: ["Josh 4:19", "Josh 4:20"]
+  },
+  a513646: {
+    summary: "Judges tells how the city of Laish was renamed Dan. Later Jeroboam set up one of his golden calves here.",
+    references: ["Judg 18:29", "1 Kgs 12:29"]
+  },
+  a80d317: {
+    summary: "Baasha and Omri ruled from Tirzah before Samaria became the northern kingdom’s capital.",
+    references: ["1 Kgs 15:33", "1 Kgs 16:23"]
+  },
+  a3d2f0a: {
+    summary: "Ezekiel describes visions he saw among the exiles by the Chebar in Babylonia.",
+    references: ["Ezek 1:1", "Ezek 1:3"]
+  },
+  a562fcc: {
+    summary: "The Gospels describe Jesus calling fishermen by the lake. John also tells of an appearance here after the resurrection.",
+    references: ["Matt 4:18", "Mark 1:16", "John 21:1"]
+  },
+  aee679c: {
+    summary: "Luke tells how Jesus met a funeral procession near the gate of Nain and restored a widow’s son to life.",
+    references: ["Luke 7:11"]
+  },
+  a7de69e: {
+    summary: "Jesus and his disciples landed at Gennesaret after crossing the lake. People brought the sick to him from the surrounding area.",
+    references: ["Matt 14:34", "Mark 6:53"]
+  },
+  a9fc13a: {
+    summary: "Mark describes Jesus healing a blind man outside Bethsaida. Luke mentions the town before the feeding of the five thousand.",
+    references: ["Mark 8:22", "Luke 9:10"]
+  },
+  abff59d: {
+    summary: "The Gospels mention Bethphage near the Mount of Olives as Jesus approached Jerusalem.",
+    references: ["Matt 21:1", "Mark 11:1", "Luke 19:29"]
+  },
+  ac2c4c5: {
+    summary: "David climbed the Mount of Olives as he fled Jerusalem. Luke describes Jesus going there to pray before his arrest.",
+    references: ["2 Sam 15:30", "Mark 11:1", "Luke 22:39"]
+  },
+  a2c5cc7: {
+    summary: "Lod is called Lydda in Acts. Peter was visiting believers there when the disciples in Joppa sent for him.",
+    references: ["Neh 11:35", "Acts 9:32", "Acts 9:38"]
+  },
+  a30c937: {
+    summary: "The Philistines brought the ark to Ashdod. Acts calls the city Azotus and places Philip there before his journey to Caesarea.",
+    references: ["1 Sam 5:1", "Acts 8:40"]
+  },
+  abc2af0: {
+    summary: "Paul and his companions sailed from Tyre to Ptolemais and spent a day with the believers there.",
+    references: ["Acts 21:7"]
+  },
+  a6d306d: {
+    summary: "Barnabas and Saul sailed from Seleucia to Cyprus after leaving Antioch.",
+    references: ["Acts 13:4"]
+  },
+  afa863b: {
+    summary: "Salamis was the first city on Cyprus where Acts records Barnabas and Saul preaching in the synagogues.",
+    references: ["Acts 13:5"]
+  },
+  a314765: {
+    summary: "In Paphos, Paul and Barnabas met the proconsul Sergius Paulus. From here the group sailed to Perga.",
+    references: ["Acts 13:6", "Acts 13:13"]
+  },
+  a6c704a: {
+    summary: "Paul and Barnabas reached Pisidian Antioch from Perga. They revisited it on their way back to Syrian Antioch.",
+    references: ["Acts 13:14", "Acts 14:21"]
+  },
+  af301ca: {
+    summary: "Abram sought refuge in Egypt during a famine. Exodus describes the Israelites leaving Egypt after years of slavery.",
+    references: ["Gen 12:10", "Ex 12:41"]
+  },
+  a075d61: {
+    summary: "Abraham and Abimelech made a covenant at Beersheba. Jacob later stopped here on his way to Egypt.",
+    references: ["Gen 21:31", "Gen 46:1"]
+  },
+  ae50cf1: {
+    summary: "The Israelites camped in the wilderness of Sinai opposite the mountain after leaving Rephidim.",
+    references: ["Ex 19:1", "Ex 19:2"]
+  },
+  abfba2a: {
+    summary: "Exodus tells how Moses climbed Mount Sinai when God called him to the summit.",
+    references: ["Ex 19:2", "Ex 19:20"]
+  },
+  afd9259: {
+    summary: "Deuteronomy describes Moses looking out from the top of Pisgah across from Jericho.",
+    references: ["Deut 34:1"]
+  },
+  a3e21c6: {
+    summary: "Elijah challenged the prophets of Baal on Mount Carmel, where Ahab had assembled the people.",
+    references: ["1 Kgs 18:20", "1 Kgs 18:42"]
+  },
+  a033b84: {
+    summary: "The citadel of Susa features in the stories of Esther at the Persian court and Nehemiah hearing news from Jerusalem.",
+    references: ["Est 1:2", "Neh 1:1"]
+  },
+  a031bda: {
+    summary: "John describes Jesus’ first sign at a wedding in Cana of Galilee, where he turned water into wine.",
+    references: ["John 2:1", "John 2:11"]
+  },
+  a4f35bc: {
+    summary: "Bethany near Jerusalem was the home of Lazarus and his sisters Mary and Martha.",
+    references: ["John 11:1", "John 11:18", "John 12:1"]
+  },
+  aa8edd2: {
+    summary: "Gaza was a Philistine city. Acts describes Philip meeting an Ethiopian official on the road from Jerusalem toward Gaza.",
+    references: ["Josh 13:3", "Acts 8:26"]
+  },
+  a160272: {
+    summary: "Paul and his companions spent a week with the disciples at the port of Tyre on their way to Jerusalem.",
+    references: ["1 Kgs 9:11", "Acts 21:3", "Acts 21:7"]
+  },
+  a666ea0: {
+    summary: "Paul came from Tarsus in Cilicia. Barnabas sought him out there and brought him to Antioch.",
+    references: ["Acts 11:25", "Acts 21:39"]
+  },
+  aff04b8: {
+    summary: "Paul and his companions came to Perga from Cyprus and preached there on their return journey.",
+    references: ["Acts 13:13", "Acts 14:25"]
+  },
+  a2e7601: {
+    summary: "Cyprus was the home island of Barnabas. He and Saul sailed there from Seleucia.",
+    references: ["Acts 4:36", "Acts 13:4"]
+  },
   a15257a: {
     summary: "David ruled from Jerusalem. The city later became the setting for Jesus' final days and the apostles' preaching at Pentecost.",
     references: ["2 Sam 5:5", "Matt 20:18", "Acts 2:5"]

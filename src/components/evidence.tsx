@@ -1,5 +1,6 @@
 import { useLocale } from "./mount";
-import { CircleCheck, CircleHelp } from "lucide-react";
+import { Button } from "./ui/button";
+import { CircleCheck, CircleHelp, MapPinned } from "lucide-react";
 import { External } from "./ui/external-link";
 import { Disclosure } from "./ui/disclosure";
 
@@ -8,6 +9,16 @@ export type EvidenceProps = {
   confidence: string;
   level: string;
   note: string;
+  review?: { source: string; url: string };
+  geography?: {
+    note: string;
+    label?: string;
+    failed?: boolean;
+    retry?: () => void;
+    frame?: (target: "full" | "pin") => void;
+  };
+  compare?: (id: string | null) => void;
+  comparing?: string;
   description: string;
   precision: string;
   coordinateSource?: {
@@ -17,7 +28,16 @@ export type EvidenceProps = {
     recordId?: string;
   };
   notes: { title: string; items: string[] }[];
-  alternatives: { name: string; confidence: string; score?: number }[];
+  alternatives: {
+    id: string;
+    name: string;
+    url?: string;
+    distance: string;
+    samePoint: boolean;
+    approximate: boolean;
+    confidence: string;
+    score?: number;
+  }[];
   candidates: number;
   sourceScore: string;
   votes: string;
@@ -30,9 +50,11 @@ export type EvidenceProps = {
 export function Confidence({
   data,
   placeName,
+  showProposals,
 }: {
   data: EvidenceProps;
   placeName: string;
+  showProposals?: () => void;
 }) {
   const { t } = useLocale();
   const Icon = data.level === "high" ? CircleCheck : CircleHelp;
@@ -40,13 +62,20 @@ export function Confidence({
     <>
       <div className={"confidence-pill confidence-" + data.level}>
         <Icon size={19} />
-        {data.confidence}{" "}
-        {t("location confidence", "säkerhet i identifieringen")}
+        {t(
+          `${data.confidence} confidence according to OpenBible`,
+          `${data.confidence} säkerhet enligt OpenBible`,
+        )}
       </div>
       {data.candidates > 1 ? (
         <p className="detail-note">
           {data.description} · {t("One of", "En av")} {data.candidates}{" "}
           {t("proposed locations", "föreslagna platser")}
+          {showProposals && data.alternatives.length > 0 && (
+            <Button variant="link" onClick={showProposals}>
+              {t("View proposals", "Visa förslag")}
+            </Button>
+          )}
         </p>
       ) : (
         data.description !== placeName && (
@@ -55,7 +84,41 @@ export function Confidence({
           </p>
         )
       )}
-      {data.note && <p className="detail-note">{data.note}</p>}
+      {data.note && (
+        <p className="detail-note">
+          {data.note}{" "}
+          {data.review && (
+            <External inline href={data.review.url}>
+              {data.review.source}
+            </External>
+          )}
+        </p>
+      )}
+      {data.geography && (
+        <div className="geography-note">
+          <p className="detail-note">{data.geography.note}</p>
+          {data.geography.failed ? (
+            <Button variant="link" onClick={data.geography.retry}>
+              {t("Try again", "Försök igen")}
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="link"
+                onClick={() => data.geography?.frame?.("full")}
+              >
+                {data.geography.label}
+              </Button>
+              <Button
+                variant="link"
+                onClick={() => data.geography?.frame?.("pin")}
+              >
+                {t("Zoom to marker", "Zooma in på markören")}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -84,22 +147,63 @@ export function Evidence({ data: d }: { data: EvidenceProps }) {
       {d.alternatives.length > 0 && (
         <section className="detail-section">
           <h3>{t("Other proposed locations", "Andra föreslagna platser")}</h3>
+          <p className="detail-note">
+            {t(
+              "Distances are measured between reference points. Some represent entire areas.",
+              "Avstånden mäts mellan kartpunkterna. Vissa punkter står för hela områden.",
+            )}
+          </p>
+          {d.comparing && (
+            <p className="comparison-key" role="status">
+              <strong>A</strong> {d.description} <br />
+              <strong>B</strong>{" "}
+              {d.alternatives.find((a) => a.id === d.comparing)?.name}
+            </p>
+          )}
           <ul className="alternative-list">
-            {d.alternatives.map((a, i) => (
-              <li key={i}>
-                <strong>{a.name}</strong>
+            {d.alternatives.map((a) => (
+              <li key={a.id}>
+                <strong>
+                  {a.url ? (
+                    <External inline href={a.url}>
+                      {a.name}
+                    </External>
+                  ) : (
+                    a.name
+                  )}
+                </strong>
                 <span>
-                  {a.confidence} {t("confidence", "säkerhet")}
+                  {a.confidence} {t("confidence", "säkerhet")} · {a.distance}
+                  {a.approximate &&
+                    t(" · Approximate point", " · Ungefärlig kartpunkt")}
                 </span>
+                {d.compare && !a.samePoint && (
+                  <Button
+                    size="compact"
+                    variant="outline"
+                    aria-pressed={a.id === d.comparing}
+                    onClick={() =>
+                      d.compare?.(a.id === d.comparing ? null : a.id)
+                    }
+                  >
+                    <MapPinned />
+                    {a.id === d.comparing
+                      ? t("End comparison", "Avsluta jämförelsen")
+                      : t("Compare on map", "Jämför på kartan")}
+                    <span className="sr-only"> {a.name}</span>
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
           {d.candidates > d.alternatives.length + 1 && (
             <p className="detail-note">
-              {t(
-                "See OpenBible for the full list.",
-                "Se hela listan hos OpenBible.",
-              )}
+              <External inline href={d.source}>
+                {t(
+                  "See all proposals on OpenBible",
+                  "Se alla förslag hos OpenBible",
+                )}
+              </External>
             </p>
           )}
         </section>

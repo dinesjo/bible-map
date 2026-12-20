@@ -206,3 +206,44 @@
     gap: 5px;
   }
 }
+
+.place-identity .external-inline {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 100%;
+}
+.place-identity .detail-note .button-link {
+  display: flex;
+  min-height: 32px;
+}
+.geography-note {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+}
+.geography-note p {
+  flex-basis: 100%;
+}
+.geography-note .button-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.alternative-list li > .button {
+  margin-top: 10px;
+}
+.alternative-list .button[aria-pressed="true"] {
+  background: var(--selected);
+}
+.comparison-key {
+  padding: 12px 16px;
+  background: var(--paper-soft);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.comparison-key strong {
+  margin-inline-end: 8px;
+  color: var(--copper);
+}
+.comparison-key strong:last-child {
+  color: var(--teal);
+}

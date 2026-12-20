@@ -100,9 +100,9 @@ export function About({ source }: { source: Source }) {
         <h3>{t("Explore the atlas", "Utforska atlasen")}</h3>
         {sv && (
           <p>
-            Alla tio resor finns på svenska. Börja gärna med ”Jesus i Galileen”.
-            Du kan söka på både svenska och engelska. Vissa platsnamn och
-            källuppgifter visas på engelska.
+            Alla tio guider finns på svenska. Börja gärna med ”Jesus i
+            Galileen”. Du kan söka på både svenska och engelska. Vissa platsnamn
+            och källuppgifter visas på engelska.
           </p>
         )}
         <ol className="about-guide">
@@ -120,8 +120,8 @@ export function About({ source }: { source: Source }) {
             <strong>{t("Follow a journey", "Följ en resa")}</strong>
             <span>
               {t(
-                "Choose a guide and move through its numbered stops. The lines show the sequence of places. The historical path may have differed.",
-                "Välj en resa och följ de numrerade stoppen. Linjerna visar i vilken ordning platserna besöks. Den historiska färdvägen kan ha sett annorlunda ut.",
+                "Journeys connect selected stops in narrative order. The lines are schematic. Themed guides group related places without tracing a route.",
+                "På en resa följer du utvalda stopp i berättelsens ordning. Linjerna visar en förenklad färdväg. I en temaguide hör platserna ihop utan att bilda en resväg.",
               )}
             </span>
           </li>
@@ -231,9 +231,20 @@ export function About({ source }: { source: Source }) {
           </External>
           .{" "}
           {t(
-            "Imported records are reshaped for this application. Embedded markup, images, and raw polygon and path geometry are excluded. Some retained coordinates derive from OpenStreetMap. See “About this location” for individual sources.",
-            "Materialet har anpassats för atlasen. Formatering, bilder och ursprungliga polygoner och linjer har utelämnats. Vissa koordinater kommer från OpenStreetMap. Se ”Om platsen” för enskilda källor.",
-          )}
+            "The atlas omits embedded images and markup. Selected places can show modern outlines, approximate paths or estimated regions. These are guides to the landscape. Some coordinates and shapes come from",
+            "Bilder och formatering från källan har utelämnats. När du väljer en plats kan kartan visa nutida konturer, ungefärliga sträckningar eller uppskattade områden. Vissa koordinater och former kommer från",
+          )}{" "}
+          <External inline href="https://www.openstreetmap.org/copyright">
+            © OpenStreetMap contributors
+          </External>{" "}
+          (
+          <External
+            inline
+            href="https://opendatacommons.org/licenses/odbl/1-0/"
+          >
+            ODbL 1.0
+          </External>
+          ).
         </p>
       </section>
     </>

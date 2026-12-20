@@ -84,3 +84,22 @@ test("exact-coordinate choosers remain distinct from nearby groups at readable s
   assert.equal(exact.properties.selectedName, "Wilderness of Sinai");
   assert.deepEqual(clusterJourneyStops([], () => {}, () => {}), []);
 });
+
+test("only the six itineraries have route lines", () => {
+  const themed = ["kingdom_route", "exile_route", "jesus_galilee_route", "coast_route"];
+  for (const route of storyRoutes) {
+    const journey = !themed.includes(route.id);
+    assert.equal(route.kind, journey ? "journey" : "collection");
+    const { line } = createJourneyMapData(route, places, null);
+    assert.equal(line.features.length, journey ? 1 : 0);
+  }
+});
+
+test("a missing stop splits the journey without changing its numbering", () => {
+  const route = storyRoutes.find(r => r.id === "abraham_route");
+  const visible = placesInJourney(places, route).filter(p => p.id !== "af301ca");
+  const { line, stops } = createJourneyMapData(route, visible, null);
+  const coords = visible.map(p => [p.lng, p.lat]);
+  assert.deepEqual(line.features.map(f => f.geometry.coordinates), [coords.slice(0, 4), coords.slice(4)]);
+  assert.deepEqual(stops.features.map(f => f.properties.step), [1, 2, 3, 4, 6, 7, 8]);
+});

@@ -1,4 +1,9 @@
 import { readFile } from "node:fs/promises";
+import { passageLink } from "../src/locales/locale.js";
+import { swedishAddress } from "../src/locales/sfb15.js";
+import { placesSv } from "../src/locales/sv.js";
+import { identificationNotes } from "../src/data/identification-notes.js";
+import { journeyContent } from "../src/data/journey-content.js";
 import { placeContext } from "../src/data/place-context.js";
 import {
   DEFAULT_SELECTED_PLACE_ID,
@@ -442,15 +447,54 @@ function validatePlace(place, index, ids) {
   }
 }
 
-function validateRoutes(placeIds) {
-  storyRoutes.forEach((route) => {
-    if (!isNonEmptyString(route.id)) addError("storyRoutes: every route needs an id");
-    if (!isNonEmptyString(route.title)) addError(`${route.id}: title is required`);
-    if (!isNonEmptyString(route.description)) addError(`${route.id}: description is required`);
-    validateStringArray(route.id, "locations", route.locations).forEach((placeId) => {
-      if (!placeIds.has(placeId)) addError(`${route.id}: unknown OpenBible place id "${placeId}"`);
-    });
-  });
+function validateGuides(places) {
+  function bilingual(owner, text) {
+    for (const language of ["sv", "en"]) {
+      if (!isNonEmptyString(text?.[language])) addError(`${owner}: missing ${language} text`);
+    }
+  }
+  for (const [id, note] of Object.entries(identificationNotes)) {
+    if (!places.has(id)) addError(`Unknown place in identification notes: ${id}`);
+    bilingual(id, note);
+    if (!isUrl(note.url) || !isNonEmptyString(note.source)) addError(`${id}: missing source for identification note`);
+  }
+  for (const route of storyRoutes) {
+    const guide = journeyContent[route.id];
+    if (!isNonEmptyString(route.id) || !route.color) addError(`Missing guide ID or color: ${route.id}`);
+    if (!["journey", "collection"].includes(route.kind)) addError(`${route.id}: unknown kind`);
+    bilingual(route.id, guide.title);
+    bilingual(route.id, guide.description);
+    validateStringArray(route.id, "locations", route.locations);
+    if (new Set(route.locations).size !== route.locations.length) addError(`${route.id}: duplicate stop ID`);
+    for (const stop of route.stops) {
+      const owner = route.id + "." + stop.id;
+      const place = places.get(stop.id);
+      if (!place) addError(`${owner}: unknown OpenBible place`);
+      if (place?.candidateCount > 1 && !identificationNotes[stop.id]) addError(`${owner}: review competing identifications`);
+      if (!placesSv[stop.id]?.name) addError(`${owner}: missing Swedish name`);
+      bilingual(owner, stop.text);
+      if (stop.name) bilingual(owner, stop.name);
+      const labels = validateStringArray(owner, "references", stop.references);
+      if (new Set(labels).size !== labels.length) addError(`${owner}: duplicate passage`);
+      for (const label of labels) {
+        const ref = place?.referenceDetails.find(item => item.readable === label);
+        if (!ref) {
+          addError(`${owner}: ${label} is not associated with this ancient record`);
+          continue;
+        }
+        if (passageLink(ref, "sv").version !== "SFB15") addError(`${owner}: unverified Swedish anchor ${label}`);
+        const ends = stop.ranges?.[label];
+        if (!ends) continue;
+        if (!Array.isArray(ends) || ends.length !== 2 || !ends.every(Number.isInteger)
+          || ends[0] < ref.verse || ends[1] < swedishAddress(ref)?.verse) {
+          addError(`${owner}: invalid ESV/SFB15 range for ${label}`);
+        }
+      }
+      for (const label of Object.keys(stop.ranges || {})) {
+        if (!labels.includes(label)) addError(`${owner}: range has no anchor ${label}`);
+      }
+    }
+  }
 }
 
 const data = JSON.parse(await readFile(DATA_PATH, "utf8"));
@@ -506,7 +550,7 @@ if (!placeIds.has(DEFAULT_SELECTED_PLACE_ID)) {
   addError(`DEFAULT_SELECTED_PLACE_ID "${DEFAULT_SELECTED_PLACE_ID}" is not present in generated data`);
 }
 
-validateRoutes(placeIds);
+validateGuides(new Map(data.places.map(place => [place.id, place])));
 
 Object.entries(placeContext).forEach(([placeId, context]) => {
   const owner = `placeContext.${placeId}`;

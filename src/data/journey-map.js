@@ -13,12 +13,27 @@ export function placesInJourney(places, route) {
 export function createJourneyMapData(route, places, selectedId, labelForPlace = (place) => place.name) {
   if (!route) return { line: collection(), stops: collection() };
   const ordered = placesInJourney(places, route);
-  const coordinates = ordered.map((place) => [place.lng, place.lat]);
-  const line = collection(coordinates.length > 1 ? [{
+  // A thematic guide has reading order only. Filtering an itinerary
+  // must not invent a direct leg between two nonadjacent stops.
+  const segments = [];
+  if (route.kind === "journey") {
+    const byId = new Map(ordered.map(place => [place.id, place]));
+    let segment = [];
+    for (const id of route.locations) {
+      const place = byId.get(id);
+      if (!place) {
+        segment = [];
+        continue;
+      }
+      if (!segment.length) segments.push(segment);
+      segment.push([place.lng, place.lat]);
+    }
+  }
+  const line = collection(segments.filter(points => points.length > 1).map(coordinates => ({
     type: "Feature",
     properties: { color: route.color },
     geometry: { type: "LineString", coordinates }
-  }] : []);
+  })));
   const stops = collection([...groupPlacesByCoordinate(ordered).values()].map((group) => {
     const place = group[0];
     const selected = group.some((item) => item.id === selectedId);

@@ -8,7 +8,15 @@ This application includes adapted data from OpenBible.info Bible Geocoding Data.
 - Snapshot commit: `7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f`
 - License: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
 - OpenStreetMap-derived data: Open Database License 1.0, https://opendatacommons.org/licenses/odbl/1-0/
-- Changes: the source JSONL records are transformed into a browser JSON file; markup is stripped; final location-association scores are normalized into confidence bands; and point role, precision, and coordinate-source provenance are preserved. Thumbnails, images, and raw KML/GeoJSON polygon/path geometry are excluded. Some retained point coordinates derive from OpenStreetMap, and those records retain per-place provenance in the application.
+- Changes: the source JSONL records are transformed into a browser JSON file. Markup is stripped, final location-association scores are normalized into confidence bands, and point role, precision, and coordinate-source provenance are preserved. Thumbnails, images and KML are excluded. Some retained point coordinates derive from OpenStreetMap, and those records retain per-place provenance in the application.
+
+### Selected place shapes
+
+The [source geometry records](https://github.com/openbibleinfo/Bible-Geocoding-Data/blob/7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f/data/geometry.jsonl) identify the contributors, versions and source objects for the shapes. The [shape index](./public/data/shapes/index.json) maps ancient IDs to geometry IDs. The GeoJSON files at `/data/shapes/<geometry ID>.json` include the original source URL and attribution. They can be downloaded directly. The selection and conversion are reproducible with `scripts/sync-openbible-shapes.mjs`.
+
+- **Modern courses and outlines** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), via OpenBible.info. The OpenStreetMap-derived data is made available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The shapes use the snapshot's coordinates, with its simplified perimeter for the Arabian Peninsula. The outlines may omit interior holes, including islands. Modern geography can differ from biblical geography.
+- **Approximate paths, areas and regional estimates** © [OpenBible.info](https://www.openbible.info/geo/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Regional estimates are split into individual overlapping polygons from OpenBible’s confidence bands. They illustrate the degree of agreement about the region's location. They do not establish historical borders.
+- The conversion packages features into GeoJSON collections, normalizes exterior ring orientation, computes extents and supplies display metadata. It excludes proximity circles and shapes that merely locate nearby point features.
 
 ## OpenFreeMap and OpenStreetMap
 

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://**", (route) => route.abort());
@@ -27,9 +28,10 @@ test("Switch languages during a journey and restore the reader with Back", async
     "Nasaret",
     "Kana",
     "Kapernaum",
-    "Galileen",
-    "Betania",
-    "Jerusalem",
+    "Galileiska sjön",
+    "Nain",
+    "Gennesaret",
+    "Betsaida",
   ]);
   await page.locator(".journey-stop").nth(2).click();
   await page.locator("#journeyGuideToggle").click();
@@ -93,7 +95,7 @@ test("Swedish journey on a narrow phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/?lang=sv&route=jesus_galilee_route");
   await expect(page.locator("#mobilePlaceSummary")).toContainText(
-    "Stopp 1 av 6",
+    "Stopp 1 av 7",
   );
   const brand = await page.locator(".brand-block").boundingBox();
   const tools = await page.locator(".atlas-actions").boundingBox();
@@ -104,7 +106,7 @@ test("Swedish journey on a narrow phone", async ({ page }) => {
   await expect(page.locator(".place-context")).toContainText("bröllop");
   await expect(page.locator(".place-context a").first()).toHaveAttribute(
     "href",
-    /Johannesevangeliet%202%3A1&version=SFB15/,
+    /Johannesevangeliet%202%3A1-11&version=SFB15/,
   );
   await page.locator("#mobilePlaceSummary").click();
   await page.getByRole("combobox", { name: "Språk" }).selectOption("en");
@@ -148,11 +150,11 @@ test("Swedish sharing and corrected Psalm numbers work without preference storag
     (await page.locator("body").getAttribute("data-copied-url"))!,
   );
   expect(url.searchParams.get("lang")).toBe("sv");
-  expect(url.searchParams.get("route")).toBe("jesus_galilee_route");
+  expect(url.searchParams.get("route")).toBe("jesus_final_route");
   expect(url.searchParams.get("tab")).toBe("references");
   expect(url.searchParams.get("place")).toBe("a15257a");
   await page.goto(url.href);
-  await expect(page.locator("#mapTitle")).toHaveText("Jesus i Galileen");
+  await expect(page.locator("#mapTitle")).toHaveText("På väg mot Jerusalem");
 });
 
 test("Swapping Psalm numbering keeps the selected place, search and reader in sync", async ({
@@ -186,10 +188,10 @@ test("Swedish journey previews and map credits survive a language change", async
   await page.goto("/?lang=sv&route=abraham_route&place=adf74d4");
   await expect(page.locator("#mapViewSwitcher")).toBeEnabled();
   await expect(page.locator("#detailPlaceTitle")).toHaveText("Shekem");
-  await expect(page.locator(".place-context a")).toHaveCount(3);
+  await expect(page.locator(".place-context a")).toHaveCount(1);
   await expect(page.locator(".place-context a").last()).toHaveAttribute(
     "href",
-    /Josua%2024%3A25&version=SFB15$/,
+    /1%20Moseboken%2012%3A6-7&version=SFB15$/,
   );
   const control = page.locator(".maplibregl-ctrl-attrib-button");
   const note = page.locator(".map-attribution-link .sr-only");
@@ -200,7 +202,10 @@ test("Swedish journey previews and map credits survive a language change", async
   await expect(note).toHaveText("öppnas i en ny flik");
   await page.locator(".language-picker select").selectOption("en");
   await expect(page.locator("#detailPlaceTitle")).toHaveText("Shechem");
-  await expect(page.locator(".place-context a")).toHaveCount(2);
+  await expect(page.locator(".place-context a")).toHaveAttribute(
+    "href",
+    /Genesis%2012%3A6-7&version=ESV/,
+  );
   await expect(control).toHaveAttribute("aria-label", "Toggle attribution");
   await expect(note).toHaveText("opens in a new tab");
   await page.goto("/?lang=sv&route=jesus_final_route&place=aaf03fa");
@@ -256,7 +261,7 @@ test("Map choices clear the zoom buttons in short Swedish layouts", async ({
     ).toBeLessThanOrEqual(zoom!.y);
     if (width < 500) {
       const places = await page.locator("#placesToggle").boundingBox();
-      const legend = await page.locator(".map-legend").boundingBox();
+      const legend = await page.locator("details.map-legend").boundingBox();
       expect(places!.x + places!.width).toBeLessThanOrEqual(legend!.x);
       expect(legend!.x + legend!.width).toBeLessThanOrEqual(views!.x);
     }
@@ -455,3 +460,53 @@ test("A language switch while the first tile is pending updates modern labels", 
       ["get", "name:nonlatin"],
     ]);
 });
+
+// Exercise the actual reader, including repeated places with different episodes.
+const review = readFileSync("docs/guide-review.tsv", "utf8")
+  .trimEnd()
+  .split(/\r?\n/)
+  .slice(1)
+  .map((row) => row.split("\t"));
+for (const language of ["sv", "en"]) {
+  test(`All ten guides show their reviewed names and readings in ${language}`, async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await page.goto("/?lang=" + language);
+    const swedish = language === "sv";
+    const next = page.getByRole("button", {
+      name: swedish ? "Nästa stopp" : /^Next (guide|journey) stop$/,
+    });
+    let guide = 0;
+    for (const [, step, svName, svRefs, enName, enRefs] of review) {
+      if (step === "1") {
+        await page.locator("#routePickerButton").click();
+        await page
+          .locator("#routeMenu")
+          .getByRole("option")
+          .nth(++guide)
+          .click();
+      } else {
+        await next.click();
+      }
+      await expect(page.locator("#detailPlaceTitle")).toHaveText(
+        swedish ? svName : enName,
+      );
+      await expect(page.locator(".place-context p")).toHaveAttribute(
+        "lang",
+        language,
+      );
+      const readings = (swedish ? svRefs : enRefs).split(", ");
+      const links = page.locator(".place-context a");
+      await expect(links).toHaveCount(readings.length);
+      await expect(links).toContainText(readings);
+      for (const link of await links.all())
+        await expect(link).toHaveAttribute(
+          "href",
+          swedish ? /version=SFB15$/ : /version=ESV$/,
+        );
+    }
+    expect(guide).toBe(10);
+    await expect(next).toBeDisabled();
+  });
+}

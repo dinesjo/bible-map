@@ -3,6 +3,7 @@ import { booksSv, journeysSv, placesSv } from "./sv.js";
 
 const units = {
   place: ["plats", "platser"], "mapped place": ["plats på kartan", "platser på kartan"],
+  "guide stop": ["stopp i guiden", "stopp i guiden"],
   stop: ["stopp", "stopp"], "journey stop": ["stopp på resan", "stopp på resan"],
   reference: ["bibelställe", "bibelställen"], "verse reference": ["bibelställe", "bibelställen"],
   verse: ["vers", "verser"], record: ["post", "poster"],
@@ -27,16 +28,24 @@ export function localeFor(language) {
 }
 
 export function localizeRoutes(routes, language) {
-  return routes.map(route => {
-    const translation = journeysSv[route.id];
-    if (!translation || language !== "sv") return route;
-    return {
-      ...route, ...translation, language,
-      subtitle: route.locations.every(id => placesSv[id])
-        ? route.locations.map(id => placesSv[id].name).join(", ")
-        : route.subtitle
-    };
-  });
+  return routes.map(route => ({
+    ...route,
+    ...(language === "sv" ? journeysSv[route.id] : {}),
+    language,
+    stops: route.stops.map(stop => ({
+      ...stop, name: stop.name?.[language], text: stop.text[language]
+    }))
+  }));
+}
+
+// The anchor comes from the exact ancient record. A guide may extend the
+// reading to adjacent verses independently for each reviewed edition.
+export function stopPassages(stop, references) {
+  return stop.references.map(label => {
+    const anchor = references.find(ref => ref.readable === label);
+    const ends = stop.ranges?.[label];
+    return anchor && ends ? { ...anchor, readingEnds: ends } : anchor;
+  }).filter(Boolean);
 }
 
 // Bible Gateway expects numerals for numbered Swedish books.
@@ -65,11 +74,13 @@ export function passageLink(reference, language) {
   const target = swedish && swedishAddress(reference);
   const version = target ? "SFB15" : "ESV";
   const book = target ? numericTitle(swedish[0]) : bookLabel;
-  const address = target || reference;
+  const start = target || reference;
+  const end = reference.readingEnds?.[target ? 1 : 0];
+  const address = end > start.verse ? { ...start, endVerse: end } : start;
   const passage = address.verse && book ? book + addressText(address, "-") : readable;
   return {
     version,
-    label: swedish && address.verse ? swedish[1] + addressText(address) : readable,
+    label: swedish && address.verse ? swedish[1] + addressText(address) : address.endVerse && !target ? readable + "–" + address.endVerse : readable,
     href: "https://www.biblegateway.com/passage/?search=" + encodeURIComponent(passage) + "&version=" + version
   };
 }
