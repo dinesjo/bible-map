@@ -853,7 +853,7 @@ const reviewed = {
   "Rev.21": [2, 10],
 };
 
-// Target chapter, verse and optional final verse (the text is split in 1 Sam 20).
+// Include both verses where SFB15 splits the text or moves a place name.
 const changes = {
   "1Kgs.22.47": [22, 48],
   "1Kgs.22.48": [22, 49],
@@ -863,6 +863,7 @@ const changes = {
   "1Sam.23.29": [24, 1],
   "1Sam.24.1": [24, 2],
   "1Sam.24.2": [24, 3],
+  "Acts.24.18": [24, 18, 19],
   "Dan.4.6": [4, 3],
   "Dan.4.7": [4, 4],
   "Dan.4.29": [4, 26],
@@ -873,7 +874,10 @@ const changes = {
   "Hos.14.5": [14, 6],
   "Hos.14.6": [14, 7],
   "Hos.14.7": [14, 8],
+  "Jer.25.22": [25, 21, 22],
   "Job.40.23": [40, 18],
+  "Luke.1.26": [1, 26, 27],
+  "Luke.23.50": [23, 50, 51],
   "Num.12.16": [13, 1],
   "Num.13.2": [13, 3],
   "Num.13.3": [13, 4],

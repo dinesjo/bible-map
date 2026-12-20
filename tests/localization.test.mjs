@@ -5,10 +5,10 @@ import { bookOrder, storyRoutes } from "../src/data/atlas-data.js";
 import { createPlaceSearchIndex, matchPlaceSearch } from "../src/data/place-search.js";
 import { locationSv } from "../src/locales/location-sv.js";
 import { suggestPlaceNames } from "../src/data/search-suggestions.js";
-import { referenceMatchesSearch } from "../src/data/reference-search.js";
+import { referenceMatchesSearch, switchedReferenceQuery } from "../src/data/reference-search.js";
 import { orderAtlasPlaces } from "../src/data/place-order.js";
 import { booksSv, placesSv, typesSv, journeysSv, nameNotesSv, precisionSv } from "../src/locales/sv.js";
-import { localeFor, localizeRoutes, passageLink } from "../src/locales/locale.js";
+import { addressText, displayAddress, localeFor, localizeRoutes, passageLink } from "../src/locales/locale.js";
 import { placeContext } from "../src/data/place-context.js";
 
 const { places } = JSON.parse(await readFile(new URL("../public/data/openbible-places.json", import.meta.url)));
@@ -46,7 +46,7 @@ test("both search languages work in both interfaces without changing reference i
   const verse = place.referenceDetails.find(r => r.readable === "Luke 4:31");
   for (const language of ["en", "sv"]) {
     const index = createPlaceSearchIndex(place, { language, routes: localizeRoutes(storyRoutes, language) });
-    for (const q of ["Kapernaum", "Kafarnaum", "Capernaum", "Jesus i Galileen", "Jesus in Galilee"]) {
+    for (const q of ["Kapernaum", "Kafarnaum", "Capernaum", "Jesus i Galileen", "Jesus in Galilee", "Kapernaum i Galileen"]) {
       assert.ok(matchPlaceSearch(index, q), q);
     }
     for (const q of ["Lukasevangeliet 4:31", "Luk 4:31", "Lukas 4:31", "Luke 4:31"]) {
@@ -86,6 +86,7 @@ test("each pinned reference has a reviewed SFB15 destination and the original ES
   const sources = new Set();
   const targets = new Set();
   const changed = new Set();
+  let associations = 0;
   for (const place of places) {
     const precision = place.bestIdentification.modern.precision.description;
     assert.ok(precisionSv[precision] || /^\d+ (?:m|km)$/.test(precision), precision);
@@ -100,11 +101,15 @@ test("each pinned reference has a reviewed SFB15 destination and the original ES
       assert.ok(!/^(Första|Andra|Tredje|Fjärde|Femte) /.test(target), target);
       sources.add(ref.osis);
       targets.add(target);
-      if (!target.endsWith(` ${ref.chapter}:${ref.verse}`)) changed.add(ref.osis);
+      if (!target.endsWith(` ${ref.chapter}:${ref.verse}`)) {
+        changed.add(ref.osis);
+        associations++;
+      }
     }
   }
   assert.equal(sources.size, 5552);
-  assert.equal(changed.size, 84);
+  assert.equal(changed.size, 88);
+  assert.equal(associations, 128);
   assert.equal(targets.size, sources.size);
 });
 
@@ -134,6 +139,53 @@ test("numbering changes apply to both search surfaces, including chapter boundar
     assert.ok(referenceMatchesSearch(ref, number, "sv"));
     assert.ok(referenceMatchesSearch(ref, ":" + number.split(":")[1], "sv"));
     assert.ok(referenceMatchesSearch(ref, ref.readable, "en"));
+  }
+});
+
+test("split Swedish passages include both endpoints and preserve the source on language changes", () => {
+  const refs = places.flatMap(p => p.referenceDetails);
+  for (const [osis, book, title, chapter, start, end] of [
+    ["Jer.25.22", "Jer", "Jeremia", 25, 21, 22],
+    ["Luke.1.26", "Luk", "Lukasevangeliet", 1, 26, 27],
+    ["Luke.23.50", "Luk", "Lukasevangeliet", 23, 50, 51],
+    ["Acts.24.18", "Apg", "Apostlagärningarna", 24, 18, 19]
+  ]) {
+    const ref = refs.find(r => r.osis === osis);
+    const index = createPlaceSearchIndex({ referenceDetails: [ref] }, { language: "sv" });
+    const link = passageLink(ref, "sv");
+    assert.equal(link.label, `${book} ${chapter}:${start}–${end}`);
+    assert.equal(new URL(link.href).searchParams.get("search"), `${title} ${chapter}:${start}-${end}`);
+    for (const verse of [start, end, `${start}–${end}`]) {
+      for (const query of [`${chapter}:${verse}`, `${book} ${chapter}:${verse}`]) {
+        assert.ok(matchPlaceSearch(index, query), query);
+        assert.ok(referenceMatchesSearch(ref, query, "sv"), query);
+        const en = switchedReferenceQuery(query, [ref], "sv", "en", ref.bookId);
+        assert.ok(referenceMatchesSearch(ref, en, "en"), en);
+      }
+    }
+    assert.equal(matchPlaceSearch(index, `${start}:${end}`), null);
+  }
+  const jer = refs.filter(r => ["Jer.25.21", "Jer.25.22"].includes(r.osis));
+  assert.equal(switchedReferenceQuery("25:21", jer, "sv", "en", "Jer"), "25:21");
+  assert.equal(switchedReferenceQuery("Jer 25:21", jer.reverse(), "sv", "en"), "Jer 25:21");
+});
+
+test("bare addresses follow displayed numbering and switch only with a book selected", () => {
+  for (const { referenceDetails } of places) {
+    for (const ref of referenceDetails) {
+      const sv = addressText(displayAddress(ref, "sv")).trim();
+      const en = addressText(ref).trim();
+      if (sv === en) continue;
+      for (const [from, to, query, other] of [["sv", "en", sv, en], ["en", "sv", en, sv]]) {
+        const index = createPlaceSearchIndex({ referenceDetails: [ref] }, { language: from });
+        assert.ok(matchPlaceSearch(index, query), ref.osis);
+        assert.equal(Boolean(matchPlaceSearch(index, other)), referenceMatchesSearch(ref, other, from), ref.osis);
+        assert.equal(switchedReferenceQuery(query, referenceDetails, from, to), query);
+        const switched = switchedReferenceQuery(query, referenceDetails, from, to, ref.bookId);
+        assert.ok(referenceMatchesSearch(ref, switched, to), ref.osis);
+        assert.equal(switchedReferenceQuery(ref.osis, referenceDetails, from, to, ref.bookId), ref.osis);
+      }
+    }
   }
 });
 

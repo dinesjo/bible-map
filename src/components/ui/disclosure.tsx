@@ -47,14 +47,16 @@ export function Details({
 }
 
 export function Disclosure({
+  memoryKey,
   title,
   children,
 }: {
+  memoryKey: string;
   title: string;
   children: ReactNode;
 }) {
   return (
-    <Details memoryKey={title} className="detail-section source-disclosure">
+    <Details memoryKey={memoryKey} className="detail-section source-disclosure">
       <summary>
         {title}
         <ChevronDown size={18} className="disclosure-icon" />

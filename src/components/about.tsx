@@ -192,7 +192,10 @@ export function About({ source }: { source: Source }) {
             sammanhanget utan att nämnas i själva versen.
           </p>
         )}
-        <Disclosure title={t("Snapshot details", "Om datakällan")}>
+        <Disclosure
+          memoryKey="snapshot"
+          title={t("Snapshot details", "Om datakällan")}
+        >
           <div className="detail-meta-grid">
             <div className="detail-stat">
               <span>{t("Source snapshot", "Källdata från")}</span>

@@ -430,7 +430,7 @@ details[open] > summary > .disclosure-icon { transform: rotate(180deg); }
 }
 @media (max-width: 760px) and (min-height: 501px) and (max-height: 650px), (max-width: 499px) and (max-height: 650px) {
   .map-places-toggle strong { display: none; }
-  .map-legend, body.has-mobile-place .map-legend { left: 104px; top: 136px; bottom: auto; width: 44px; max-width: 44px; }
+  .map-legend, body.has-mobile-place .map-legend { left: 112px; top: 136px; bottom: auto; width: 44px; max-width: 44px; }
   .map-legend > summary { justify-content: center; min-height: 46px; padding: 10px; }
   .map-legend:not([open]) > summary > :is(.legend-summary-dots, .legend-summary-label, .disclosure-icon) { display: none; }
   .map-legend:not([open]) .legend-help-icon { display: block; }
@@ -494,9 +494,19 @@ details[open] > summary > .disclosure-icon { transform: rotate(180deg); }
   body.has-mobile-place #maplibreMap .maplibregl-ctrl-bottom-right, #maplibreMap .maplibregl-ctrl-bottom-right { left: 158px; right: auto; bottom: 3px; max-width: calc(100% - var(--landscape-controls) - 192px); }
   #maplibreMap :is(.maplibregl-ctrl-attrib, .maplibregl-ctrl-scale) { margin-bottom: 0; }
 }
-@media (max-height: 500px) and (max-width: 499px) {
+@media (max-height: 550px) and (max-width: 499px), (min-height: 501px) and (max-height: 550px) and (max-width: 760px) {
   .zoom-controls, body.has-mobile-place .zoom-controls { display: flex; top: 194px; bottom: auto; }
+}
+@media (max-height: 500px) and (max-width: 499px) {
   #maplibreMap .maplibregl-ctrl-scale { display: none; }
+  /* Keep the attribution toggle beside the zoom row and expanded credits above it. */
+  body.has-mobile-place .zoom-controls { right: 56px; }
+  #maplibreMap .maplibregl-ctrl-bottom-right { z-index: 21; max-width: calc(100% - 24px); }
+}
+@media (max-height: 410px) and (max-width: 499px), (max-height: 355px) {
+  .inspector-panel:not([data-sheet-state="full"]) .mobile-place-summary { min-height: 52px; padding: 6px 12px; gap: 8px; }
+  .inspector-panel:not([data-sheet-state="full"]) .selected-place-copy strong { display: block; font-size: 19px; white-space: nowrap; }
+  .selected-place-copy small { margin-top: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
 @media (min-width: 951px) and (max-height: 650px), (min-width: 761px) and (min-height: 501px) and (max-height: 650px) {
   .journey-reader { margin-block: 12px 16px; }

@@ -434,9 +434,15 @@ function matchesPlaceFilters(place) {
   return placeMatchesFilters(place, state);
 }
 
+function matchesSearch(place, book = state.book) {
+  if (!activeSearchQuery) return true;
+  const match = searchMatchesById.get(place.id);
+  return Boolean(match && (book === "all" || !match.reasonsByBook || match.reasonsByBook.has(book)));
+}
+
 function matchesFilters(place) {
-  const search = ensureSearchMatches();
-  return matchesPlaceFilters(place) && (!search || searchMatchesById.has(place.id));
+  ensureSearchMatches();
+  return matchesPlaceFilters(place) && matchesSearch(place);
 }
 
 function getVisiblePlaces() {
@@ -945,9 +951,9 @@ function changeLanguage(language) {
   requestUrlSync("replace");
   try { localStorage.setItem(languageKey, language); } catch { /* The URL still works. */ }
   const from = locale.language;
-  if (state.search) state.search = switchedReferenceQuery(state.search, allPlaces.flatMap(p => p.referenceDetails), from, language);
+  if (state.search) state.search = switchedReferenceQuery(state.search, allPlaces.flatMap(p => p.referenceDetails), from, language, state.book);
   const refs = placeById(state.selectedId)?.referenceDetails || [];
-  state.referenceSearch = switchedReferenceQuery(state.referenceSearch, refs, from, language);
+  state.referenceSearch = switchedReferenceQuery(state.referenceSearch, refs, from, language, state.referenceBook);
   applyLanguage(language);
   renderAll({ urlMode: "push" });
 }
@@ -1100,10 +1106,7 @@ function restoreUrlStateFromLocation({ frame = true, syncUrl = true } = {}) {
   const book = uniqueBooks().includes(requestedBook) ? requestedBook : "all";
   const type = uniqueTypes().some((item) => item.type === requestedType) ? requestedType : "all";
   const requestedPlace = params.get("place");
-  const explicitPlace = requestedPlace && placesById.has(requestedPlace) ? requestedPlace : null;
-  // Older shared links could combine a journey with an unrelated selection.
-  // Keep that selected record available in the atlas instead of losing it.
-  if (route && explicitPlace && !route.locations.includes(explicitPlace)) route = null;
+  let explicitPlace = requestedPlace && placesById.has(requestedPlace) ? requestedPlace : null;
   const requestedTab = params.get("tab");
   const requestedMapView = normalizeMapViewId(params.get(MAP_VIEW_QUERY_PARAM));
   const requestedCamera = parseMapCamera(params.get(CAMERA_QUERY_PARAM));
@@ -1115,10 +1118,16 @@ function restoreUrlStateFromLocation({ frame = true, syncUrl = true } = {}) {
     state.book = book;
     state.confidence = confidence;
     state.type = type;
+    state.search = (params.get("q") || "").trim().slice(0, 160);
+    // Early Gospel journey links used the Old Testament Jericho. Retain
+    // that record if the shared search or filters exclude the Gospel site.
+    if (route?.id === "jesus_final_route" && explicitPlace === "a231f80" && matchesFilters(placeById("aaf03fa"))) {
+      explicitPlace = "aaf03fa";
+    }
+    if (route && explicitPlace && !route.locations.includes(explicitPlace)) route = null;
     state.route = route?.id || null;
     state.journeyGuideOpen = Boolean(route && savedUi.journeyGuideOpen);
     state.placeOrder = normalizePlaceOrder(savedUi.placeOrder);
-    state.search = (params.get("q") || "").trim().slice(0, 160);
     state.mapView = mapViewById(requestedMapView).id;
     cameraState = requestedCamera;
     cameraUrlActive = Boolean(requestedCamera);
@@ -2251,7 +2260,7 @@ function renderRoutePicker() {
 
 function renderFilterOptions() {
   const noun = getActiveRoute() ? "stop" : "place";
-  const facets = placeFilterFacets(placesInJourney(allPlaces, getActiveRoute()), state, (place) => !activeSearchQuery || searchMatchesById.has(place.id));
+  const facets = placeFilterFacets(placesInJourney(allPlaces, getActiveRoute()), state, matchesSearch);
   const books = [...facets.books].sort(([a], [b]) => bookSort(a, b));
   const types = [...facets.types].sort(([a, countA], [b, countB]) => countB - countA || collator.compare(a, b));
 
@@ -2608,7 +2617,10 @@ function placeListKeyFor(visiblePlaces) {
 }
 
 function searchReasonsForPlace(place) {
-  return (searchMatchesById.get(place.id)?.reasons || [])
+  const match = searchMatchesById.get(place.id);
+  const bookReason = match?.reasonsByBook?.get(state.book);
+  if (bookReason) return [bookReason];
+  return (match?.reasons || [])
     .filter((reason) => reason.kind !== "name");
 }
 
@@ -3405,6 +3417,8 @@ function initializeMap() {
   map.on("load", () => {
     if (map !== mapInstance) return;
     mapLoaded = true;
+    // The language can change after style.load while sources are pending.
+    localizeBaseMap();
     window.clearTimeout(fallbackTimer);
     clearMapFallback();
     ensurePlaceLayers();
@@ -3772,6 +3786,8 @@ function setPlaceControlsAvailable(available) {
 }
 
 function renderLoading() {
+  syncDocumentTitle();
+  summaryText.textContent = t("Loading places", "Laddar platser");
   setPlaceControlsAvailable(false);
   setMapControlsAvailable(false);
   mobilePlaceSummary.disabled = true;
@@ -3808,6 +3824,7 @@ async function boot() {
     await loadOpenBibleData();
   } catch (error) {
     mobilePlaceSummary.disabled = true;
+    summaryText.textContent = t("Data unavailable", "Data saknas");
     mobilePlaceSummaryTitle.textContent = t("Data unavailable", "Data saknas");
     mobilePlaceSummaryMeta.textContent = t("The OpenBible data snapshot could not load.", "Det gick inte att läsa in data från OpenBible.");
     mobilePlaceSummaryAction.textContent = t("Unavailable", "Ej tillgänglig");

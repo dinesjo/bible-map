@@ -164,6 +164,9 @@ export const placesSv = {
 // Explain exceptional readings without implying that the linked verse uses
 // the atlas name or that a disputed identification has been settled.
 export const nameNotesSv = {
+  ab45bd3: {
+    note: "Enligt Folkbibelns fotnot till Apg 8:27 kom den etiopiske hovmannen från Nubien i dagens Sudan. I Est 1:1 kallas området Nubien och i Est 8:9 Sudan."
+  },
   a78e845: {
     note: "I fotnoterna till Ps 48:3 och Jes 14:13 nämns berget Safon. I själva bibeltexten talas det om norr."
   },

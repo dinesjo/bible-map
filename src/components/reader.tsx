@@ -168,7 +168,10 @@ function Related({
 }: Pick<ReaderProps, "related" | "onRoute">) {
   const { t } = useLocale();
   return related.length ? (
-    <Disclosure title={t("Journeys through here", "Resor via den här platsen")}>
+    <Disclosure
+      memoryKey="journeys"
+      title={t("Journeys through here", "Resor via den här platsen")}
+    >
       {related.map((r) => (
         <button
           key={r.id}
