@@ -143,6 +143,7 @@ test("matches place types and editorial journeys", () => {
 
 test("supports multi-field AND searches and keeps every reason", () => {
   const jerusalem = indexedPlace("a15257a");
+  assert.deepEqual(matchPlaceSearch(jerusalem.entries, "Jerusalem i Apg")?.reasons.map(r => r.kind), ["name", "book"]);
   const match = matchPlaceSearch(jerusalem.entries, "Jerusalem in Acts");
 
   assert.deepEqual(match?.reasons.map(({ kind }) => kind), ["name", "book"]);

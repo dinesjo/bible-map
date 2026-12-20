@@ -5,7 +5,7 @@ export const additionalPlacesSv = {
   aea17b7: { name: "Abana" }, // Abana · 2KI 5:12
   aa8275b: { name: "Abarimbergen", aliases: ["Abarimberget"] }, // Abarim · NUM 33:47
   a72a1ff: { name: "Abdon" }, // Abdon · JOS 21:30
-  abffcaa: { name: "Abel-Bet-Maaka" }, // Abel-beth-maacah · 1KI 15:20
+  abffcaa: { name: "Abel-Bet-Maaka", aliases: ["Abel Bet-Hammaaka"] }, // Abel-beth-maacah · 1KI 15:20
   a957c5b: { name: "Abel-Keramim" }, // Abel-keramim · JDG 11:33
   a5a1bdd: { name: "Abel-Mehola" }, // Abel-meholah · JDG 7:22
   a70ac98: { name: "Abel-Misrajim" }, // Abel-mizraim · GEN 50:11
@@ -414,7 +414,7 @@ export const additionalPlacesSv = {
   a27d0e0: { name: "Etam" }, // Etham · EXO 13:20
   a82f7b4: { name: "Eter" }, // Ether 1 · JOS 15:42
   a16596e: { name: "Eter" }, // Ether 2 · JOS 19:7
-  ab45bd3: { name: "Etiopien", aliases: ["Nubien"] }, // Ethiopia · regional name, also Nubien
+  ab45bd3: { name: "Etiopien", aliases: ["Nubien", "Sudan", "Kush"] }, // Ethiopia · EST 1:1, 8:9 · JOB 28:19 · ACT 8:27 and note
   a5eafe1: { name: "Etrurien" }, // Etruria · Nationalencyklopedin, Etrurien
   a62dec4: { name: "Eufrat" }, // Euphrates · GEN 2:14
   a573b95: { name: "Esem" }, // Ezem · JOS 15:29
@@ -534,7 +534,7 @@ export const additionalPlacesSv = {
   ae3cace: { name: "Harodskällan" }, // Harod 1 · JDG 7:1
   afd8b40: { name: "Harod" }, // Harod 2 · from haroditen
   aaa8a88: { name: "Hashmona" }, // Hashmonah · NUM 33:29
-  a4b8b4d: { name: "Hatti" }, // Hatti · GEN 23:3 · footnote
+  a4b8b4d: { name: "Hatti" }, // Hatti · Anatolia · Nationalencyklopedin, "hattier" · https://www.ne.se/uppslagsverk/skola/avancerad/hattier
   a0e8903: { name: "Havran" }, // Hauran · EZK 47:16
   ad7e819: { name: "Havila" }, // Havilah 1 · GEN 2:11
   ac5e5c4: { name: "Havila" }, // Havilah 2 · GEN 25:18
@@ -875,7 +875,7 @@ export const additionalPlacesSv = {
   aafe3bd: { name: "Nesib" }, // Nezib · JOS 15:43
   ad96dd4: { name: "Nibshan" }, // Nibshan · JOS 15:62
   af43cde: { name: "Nikopolis" }, // Nicopolis · TIT 3:12
-  a012705: { name: "Nilen" }, // Nile · GEN 41:1
+  a012705: { name: "Nilen", aliases: ["Nilfloden"] }, // Nile · GEN 41:1
   a314731: { name: "Nimra" }, // Nimrah · NUM 32:3
   ace3edc: { name: "Nimrims vatten" }, // Nimrim · ISA 15:6
   a8518f1: { name: "Nimrods land" }, // Nimrod · MIC 5:6

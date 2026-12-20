@@ -184,6 +184,7 @@ export function Evidence({ data: d }: { data: EvidenceProps }) {
         </p>
       </section>
       <Disclosure
+        memoryKey="confidence"
         title={t("How confidence is calculated", "Så bedöms säkerheten")}
       >
         <p className="source-score">

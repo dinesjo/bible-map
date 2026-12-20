@@ -63,7 +63,7 @@ function compactBookAlias(value) {
   return String(value || "").replace(/\s+/g, "");
 }
 
-function addEntry(entries, seen, kind, value, { searchValues = [], detail = "", weight = 0, osis } = {}) {
+function addEntry(entries, seen, kind, value, { searchValues = [], detail = "", weight = 0, osis, address } = {}) {
   const displayValue = String(value || "").trim();
   if (!displayValue) return;
 
@@ -84,6 +84,7 @@ function addEntry(entries, seen, kind, value, { searchValues = [], detail = "", 
     detail,
     normalizedValues,
     ...(osis && { osis: osis.toLowerCase() }),
+    ...(address && { address }),
     priority: FIELD_PRIORITY[kind],
     weight
   });
@@ -124,7 +125,11 @@ export function createPlaceSearchIndex(place, { displayName = place?.name || "",
     }
 
     const [label, ...searchValues] = referenceSearchValues(reference, language);
-    addEntry(entries, seen, "reference", label, { searchValues, osis: reference.osis });
+    const { chapter, verse, endVerse } = displayAddress(reference, language);
+    addEntry(entries, seen, "reference", label, {
+      searchValues, osis: reference.osis,
+      address: { bookId, chapter, verse, endVerse }
+    });
   });
 
   [...bookCounts.values()]
@@ -205,6 +210,19 @@ export function referenceSearchValues(reference, language) {
   return primary.concat(other.filter(value => !used.has(book(value))));
 }
 
+export function parseNumericAddress(query) {
+  const match = query.match(/^(\d+) (\d+)(?: (\d+))?$/);
+  return match && { chapter: Number(match[1]), verse: Number(match[2]), endVerse: match[3] && Number(match[3]) };
+}
+
+// Compare bare addresses with the displayed numbering, never with a
+// translated search alias or with the last two numbers of a range.
+export function matchesNumericAddress({ chapter, verse, endVerse }, numbers) {
+  if (chapter !== numbers.chapter) return false;
+  if (numbers.endVerse !== undefined) return verse === numbers.verse && endVerse === numbers.endVerse;
+  return verse === numbers.verse || endVerse === numbers.verse;
+}
+
 function hasNumericEdgeCollision(value, start, query) {
   const before = value[start - 1] || "";
   const after = value[start + query.length] || "";
@@ -259,6 +277,8 @@ function bestEntryMatch(entries, query, { identityPrefixOnly = query.length <= 2
       if (nextQuality !== null && (quality === null || nextQuality < quality)) quality = nextQuality;
     });
     if (quality === null) return;
+    // The displayed name is first. Keep other-language exact hits above prefixes.
+    if (entry.kind === "name" && quality === 0 && entry.normalizedValues[0] !== query) quality = 1;
     matches.push({ entry, score: entry.priority + quality });
   });
   return matches.sort(compareEntryMatches)[0] || null;
@@ -288,7 +308,7 @@ function queryTerms(query) {
   const terms = [];
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
-    if (IGNORED_QUERY_TOKENS.has(token)) continue;
+    if (IGNORED_QUERY_TOKENS.has(token) || (tokens.length > 1 && token === "i")) continue;
     const nextToken = tokens[index + 1];
     if (/^[1-5]$/.test(token) && /^\p{L}+$/u.test(nextToken || "")) {
       terms.push(`${token} ${nextToken}`);
@@ -316,6 +336,22 @@ export function matchPlaceSearch(entries, rawQuery) {
   if (osis) {
     const entry = entries.find(item => item.osis === osis);
     return entry ? { query, score: entry.priority, tieBreaker: entry.weight, reasons: [reasonForEntry(entry)] } : null;
+  }
+
+  // Keep the matching books so changing the book filter can reuse this index
+  // without attributing another book's verse to the selected book.
+  const numbers = parseNumericAddress(query);
+  if (numbers) {
+    const reasonsByBook = new Map();
+    for (const entry of entries) {
+      if (!entry.address || !matchesNumericAddress(entry.address, numbers)) continue;
+      reasonsByBook.set(entry.address.bookId, reasonForEntry(entry));
+    }
+    if (!reasonsByBook.size) return null;
+    return {
+      query, score: FIELD_PRIORITY.reference, tieBreaker: 0,
+      reasons: [reasonsByBook.values().next().value], reasonsByBook
+    };
   }
 
   const directMatch = bestEntryMatch(entries, query);

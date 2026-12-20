@@ -228,16 +228,230 @@ test("Swedish notes distinguish the map's original name from the reading and the
 test("Map choices clear the zoom buttons in short Swedish layouts", async ({
   page,
 }) => {
-  await page.route("**/data/openbible-places.json", () => {});
-  await page.goto("/?lang=sv", { waitUntil: "domcontentloaded" });
+  await page.setViewportSize({ width: 390, height: 375 });
+  await page.goto("/?lang=sv&place=a6c0a5f");
+  await expect(page.locator("#zoomIn")).toBeEnabled();
+  await expect(page.locator("#mobilePlaceSummary")).toContainText("Arnondalen");
   await page.evaluate(() => document.fonts.ready);
-  for (const width of [320, 390, 499, 500, 568, 844]) {
-    await page.setViewportSize({ width, height: 400 });
+  for (const [width, height] of [
+    [320, 400],
+    [390, 400],
+    [499, 400],
+    [500, 320],
+    [640, 320],
+    [500, 400],
+    [568, 400],
+    [844, 400],
+    [390, 501],
+    [390, 551],
+  ]) {
+    await page.setViewportSize({ width, height });
     const views = await page.locator("#mapViewSwitcher").boundingBox();
     const zoom = await page.locator(".zoom-controls").boundingBox();
+    const panel = await page.locator("#mobilePlaceSummary").boundingBox();
+    expect(zoom!.y + zoom!.height).toBeLessThanOrEqual(panel!.y);
     expect(
       views!.y + views!.height,
-      "Map controls at " + width,
+      `Map controls at ${width} × ${height}`,
     ).toBeLessThanOrEqual(zoom!.y);
+    if (width < 500) {
+      const places = await page.locator("#placesToggle").boundingBox();
+      const legend = await page.locator(".map-legend").boundingBox();
+      expect(places!.x + places!.width).toBeLessThanOrEqual(legend!.x);
+      expect(legend!.x + legend!.width).toBeLessThanOrEqual(views!.x);
+    }
   }
+});
+
+test("Zoom and map credits remain accessible above a long place summary", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 375 });
+  await page.goto("/?lang=sv&place=a6c0a5f");
+  await expect(page.locator("#zoomIn")).toBeEnabled();
+  for (const [width, height] of [
+    [390, 375],
+    [390, 320],
+    [320, 320],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator("#mobilePlaceSummary")).toContainText(
+      "Arnondalen",
+    );
+    for (const id of ["zoomIn", "zoomOut", "zoomHome"])
+      await page.locator("#" + id).click();
+    const attribution = page.locator(".maplibregl-ctrl-attrib-button");
+    await attribution.click();
+    await expect(page.locator(".map-attribution-link")).toBeVisible();
+    await attribution.click();
+    await page.locator("#mobilePlaceSummary").click();
+    await expect(page.locator("#detailPlaceTitle")).toBeVisible();
+    await page.locator("#mobilePlaceSummary").click();
+    await expect(page.locator("#mobilePlaceSummary")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  }
+});
+
+test("An exact visible name wins over a higher-volume translation", async ({
+  page,
+}) => {
+  for (const [language, query, id] of [
+    ["en", "Babel", "ab8fdbc"],
+    ["sv", "Babylon", "a3f0756"],
+  ]) {
+    await page.goto("/?lang=" + language + "&q=" + query);
+    await expect(page.locator("#detailPlaceTitle")).toHaveText(query);
+    await page.locator("#placesToggle").click();
+    const first = page.locator("#placeList [data-place]").first();
+    await expect(first).toHaveAttribute("data-place", id);
+    await expect(first).toHaveAttribute("aria-current", "true");
+    await expect(
+      page.locator('#placeList [data-place="a217d18"]'),
+    ).toBeVisible();
+  }
+});
+
+test("Book-filtered numeric searches switch numbering with the reader", async ({
+  page,
+}) => {
+  await page.goto("/?lang=sv&place=a15257a&tab=references&book=Ps&q=51%3A20");
+  await expect(page.locator("#visibleCount")).toHaveText("2");
+  await page.locator("#referenceBookSelect").selectOption("Ps");
+  const search = page.locator("#referenceSearchInput");
+  await search.fill("51:20");
+  const link = page.locator("#referenceResults a");
+  await expect(link).toHaveText(/Ps 51:20/);
+  await page.locator(".language-picker select").selectOption("en");
+  await expect(search).toHaveValue("51:18");
+  await expect(link).toHaveText(/Ps 51:18/);
+  await expect(page.locator("#searchInput")).toHaveValue("51:18");
+  await expect(page.locator("#visibleCount")).toHaveText("2");
+  await page.goBack();
+  await expect(search).toHaveValue("51:20");
+  await expect(link).toHaveText(/Ps 51:20/);
+});
+
+test("A numeric atlas search counts only books that contain the displayed verse", async ({
+  page,
+}) => {
+  await page.goto("/?lang=sv&q=51%3A20");
+  await expect(page.locator("#visibleCount")).toHaveText("3");
+  await page.locator("#filterToggle").click();
+  const books = page.locator("#globalBookFilter");
+  await expect(books.locator("option")).toHaveCount(3);
+  await expect(books.locator('option[value="Ps"]')).toContainText("2 platser");
+  await expect(books.locator('option[value="Jer"]')).toContainText("1 plats");
+  await books.selectOption("Ps");
+  await expect(page.locator("#visibleCount")).toHaveText("2");
+  await books.selectOption("Jer");
+  await expect(page.locator("#visibleCount")).toHaveText("1");
+  await page.locator("#filterDone").click();
+  await expect(page.locator("#detailPlaceTitle")).toHaveText("Babel");
+});
+
+test("Switching language keeps the confidence explanation open", async ({
+  page,
+}) => {
+  await page.goto("/?lang=sv&place=af2161c&tab=evidence");
+  await page.getByText("Så bedöms säkerheten").click();
+  await page.locator(".language-picker select").selectOption("en");
+  await expect(page.getByText("How confidence is calculated")).toBeVisible();
+  await expect(page.locator(".source-score")).toBeVisible();
+});
+
+test("A failed place request keeps the title and status in Swedish", async ({
+  page,
+}) => {
+  await page.route("**/data/openbible-places.json", (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  await page.goto("/?lang=sv");
+  await expect(page.locator("#summaryText")).toHaveText("Data saknas");
+  await expect(page).toHaveTitle("Bibelkartan | Atlas över Bibelns värld");
+});
+
+test("Only old Gospel journey links migrate to the Gospel Jericho", async ({
+  page,
+}) => {
+  await page.goto("/?lang=sv&route=jesus_final_route&place=a231f80");
+  await expect(page.locator("#mapTitle")).toHaveText("På väg mot Jerusalem");
+  await expect(page.locator(".place-context")).toContainText("Bartimeus");
+  await expect(page).toHaveURL(/place=aaf03fa/);
+  await page.goto("/?lang=sv&place=a231f80");
+  await expect(page.locator(".place-context")).toContainText("Josuas bok");
+  await expect(page).toHaveURL(/place=a231f80/);
+  await page.goto(
+    "/?lang=en&route=jesus_final_route&place=a231f80&q=Num%2022%3A1&tab=references",
+  );
+  await expect(page.locator("#detailPlaceTitle")).toHaveText("Jericho");
+  await expect(page).toHaveURL(/place=a231f80/);
+  await expect(page).not.toHaveURL(/route=/);
+});
+
+test("A language switch while the first tile is pending updates modern labels", async ({
+  page,
+}) => {
+  // Capture the real MapLibre instance in this test only.
+  await page.route("**/assets/map-renderer-*.js", (route) => {
+    const renderer = JSON.stringify(route.request().url() + "?original");
+    return route.fulfill({
+      contentType: "text/javascript",
+      body: `
+      export * from ${renderer};
+      import { Map as BaseMap } from ${renderer};
+      export class Map extends BaseMap {
+        constructor(options) { super(options); window.testMap = this; }
+      }`,
+    });
+  });
+  await page.route("**/__fixtures/style.json", async (route) => {
+    const style = await (await route.fetch()).json();
+    style.sources.names = {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+    };
+    style.layers.push({
+      id: "test-country",
+      type: "symbol",
+      source: "names",
+      layout: { "text-field": ["get", "name"] },
+    });
+    await route.fulfill({ json: style });
+  });
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/__fixtures/base/**", async (route) => {
+    await pending;
+    await route.continue();
+  });
+  const tile = page.waitForRequest("**/__fixtures/base/**");
+  await page.goto("/?lang=en");
+  await tile;
+  const labels = () =>
+    page.evaluate(() => {
+      const { testMap } = window as Window & {
+        testMap?: import("maplibre-gl").Map;
+      };
+      return testMap?.getLayoutProperty("test-country", "text-field");
+    });
+  await expect.poll(labels).toContainEqual(["get", "name:en"]);
+  await page.locator(".language-picker select").selectOption("sv");
+  await expect(page.locator("#zoomIn")).toBeDisabled();
+  release();
+  await expect(page.locator("#zoomIn")).toBeEnabled();
+  await expect
+    .poll(labels)
+    .toMatchObject([
+      "coalesce",
+      ["get", "name:sv"],
+      ["get", "name:en"],
+      ["get", "name:latin"],
+      ["get", "name_int"],
+      ["get", "name"],
+      ["get", "name:nonlatin"],
+    ]);
 });

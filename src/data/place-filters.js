@@ -13,11 +13,13 @@ export function placeFilterFacets(places, filters, matchesSearch = () => true) {
   const types = new Map();
   let allTypeCount = 0;
   for (const place of places) {
-    if (!matchesSearch(place)) continue;
+    if (!matchesSearch(place, "all")) continue;
     if (placeMatchesFilters(place, filters, "book")) {
-      for (const book of place.books) books.set(book, (books.get(book) || 0) + 1);
+      for (const book of place.books) {
+        if (matchesSearch(place, book)) books.set(book, (books.get(book) || 0) + 1);
+      }
     }
-    if (placeMatchesFilters(place, filters, "type")) {
+    if (placeMatchesFilters(place, filters, "type") && matchesSearch(place, filters.book)) {
       allTypeCount += 1;
       for (const type of place.types) types.set(type, (types.get(type) || 0) + 1);
     }
