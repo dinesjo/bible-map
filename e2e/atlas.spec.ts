@@ -74,7 +74,7 @@ test("Search, filter, clear and follow a journey", async ({ page }) => {
   await page.getByRole("button", { name: "Next journey stop" }).click();
   await expect(page.locator("#detailPlaceTitle")).toHaveText("Haran");
   await page.locator("#journeyGuideToggle").click();
-  await expect(page.locator(".journey-stop")).toHaveCount(7);
+  await expect(page.locator(".journey-stop")).toHaveCount(8);
   await page.locator("#leaveJourney").click();
   await expect(page.locator("#visibleCount")).toHaveText("1,309");
 });

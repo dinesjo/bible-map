@@ -27,9 +27,12 @@ import {
 import { createPlaceSearchIndex, matchPlaceSearch, normalizeSearchText, sourceOsis } from "./data/place-search.js";
 import { locationSv } from "./locales/location-sv.js";
 import { referenceMatchesSearch, switchedReferenceQuery } from "./data/reference-search.js";
-import { addressText, displayAddress, localeFor, localizeRoutes } from "./locales/locale.js";
+import { addressText, displayAddress, localeFor, localizeRoutes, stopPassages } from "./locales/locale.js";
 import { booksSv, nameNotesSv, placesSv, precisionSv, typesSv } from "./locales/sv.js";
 import { bindShell } from "./locales/shell.js";
+import { identificationNotes } from "./data/identification-notes.js";
+import { comparisonFor, separationKm } from "./data/location-comparison.js";
+import { addGeographyLayers, geographyLoader, shapeBounds, comparisonMarkers } from "./ui/selected-geography.js";
 import { placeContext } from "./data/place-context.js";
 import { suggestPlaceNames } from "./data/search-suggestions.js";
 import { createJourneyMapData, placesInJourney, clusterJourneyStops } from "./data/journey-map.js";
@@ -69,6 +72,7 @@ const state = {
   mapView: DEFAULT_MAP_VIEW_ID,
   selectedId: window.matchMedia(MOBILE_MEDIA_QUERY).matches ? null : DEFAULT_SELECTED_PLACE_ID,
   detailTab: "overview",
+  comparison: null,
   referenceBook: "all",
   referenceSearch: "",
   referenceLimit: 160,
@@ -91,7 +95,7 @@ const DISMISS_DRAG_ACTIVATION = 8;
 const DISMISS_DRAG_DISTANCE = 92;
 const DISMISS_DRAG_VELOCITY = 0.62;
 const MOBILE_PLACE_DOCK_HEIGHT = 76;
-const URL_STATE_PARAMS = ["lang", "place", "route", "q", "testament", "book", "confidence", "type", "tab", MAP_VIEW_QUERY_PARAM, CAMERA_QUERY_PARAM];
+const URL_STATE_PARAMS = ["lang", "place", "route", "q", "testament", "book", "confidence", "type", "tab", "compare", MAP_VIEW_QUERY_PARAM, CAMERA_QUERY_PARAM];
 const mapViewOverlays = ["relief", "satellite"].map(createMapViewOverlay);
 const scrollEdgeConfigs = [
   { selector: ".filter-stack", axis: "y" },
@@ -158,6 +162,7 @@ const mapViewCompactMessage = document.getElementById("mapViewCompactMessage");
 const mapViewDismiss = document.getElementById("mapViewDismiss");
 const mapStage = document.querySelector(".map-stage");
 const leaveJourney = document.getElementById("leaveJourney");
+const comparisonExit = document.getElementById("comparisonExit");
 const mapLegendBody = document.getElementById("mapLegendBody");
 const mapLegend = mapLegendBody.closest("details");
 // The journey key replaces the contents of the legend, so retain the
@@ -222,6 +227,9 @@ let placesById = new Map();
 let visiblePlacesCache = [];
 let mapDataRevision = 0;
 let mapFrameIntent = null;
+let loadGeography;
+let geography = null;
+let proposalMarkers = [];
 let journeyStopFeatures = [];
 let journeyMarkerZoom = null;
 let cameraUrlActive = false;
@@ -340,6 +348,10 @@ function placeNameParts(place) {
 }
 
 function displayPlaceName(place) {
+  return getActiveRoute()?.stops.find(stop => stop.id === place.id)?.name || atlasPlaceName(place);
+}
+
+function atlasPlaceName(place) {
   return (locale.sv && placesSv[place.id]?.name) || placeNameParts(place).name;
 }
 
@@ -375,7 +387,7 @@ function preparePlaces(places) {
     // Different English names may have a common Swedish form, e.g. Cana and Kanah.
     const seen = new Set();
     for (const place of places) {
-      const name = displayPlaceName(place);
+      const name = atlasPlaceName(place);
       if (seen.has(name)) sharedSwedishNames.add(name);
       seen.add(name);
     }
@@ -383,7 +395,7 @@ function preparePlaces(places) {
   allPlaces = places.map((place) => ({
     ...place,
     searchIndex: createPlaceSearchIndex(place, {
-      displayName: displayPlaceName(place),
+      displayName: atlasPlaceName(place),
       routes: storyRoutes, language: locale.language
     })
   }));
@@ -500,12 +512,12 @@ function syncSearchControls() {
   if (placesSearchInput.value !== state.search) placesSearchInput.value = state.search;
   searchClear.hidden = !state.search.trim();
   placesSearchClear.hidden = !state.search.trim();
-  const placeholder = getActiveRoute() ? t("Search this journey", "Sök i resan") : t("Place or Bible reference", "Plats eller bibelställe");
+  const placeholder = getActiveRoute() ? t("Search this guide", "Sök i guiden") : t("Place or Bible reference", "Plats eller bibelställe");
   const width = searchForm.clientWidth;
   searchInput.placeholder = width < 225 ? t("Search", "Sök") : width < 420 || getActiveRoute() ? placeholder : t("Search places or Bible references", "Sök plats eller bibelställe");
   placesSearchInput.placeholder = placeholder;
-  document.querySelector('label[for="searchInput"]').textContent = getActiveRoute() ? t("Search this journey", "Sök i resan") : t("Search places or Bible references", "Sök plats eller bibelställe");
-  document.querySelector('label[for="placesSearchInput"]').textContent = getActiveRoute() ? t("Search journey stops", "Sök bland resans stopp") : t("Search current places", "Sök bland aktuella platser");
+  document.querySelector('label[for="searchInput"]').textContent = getActiveRoute() ? t("Search this guide", "Sök i guiden") : t("Search places or Bible references", "Sök plats eller bibelställe");
+  document.querySelector('label[for="placesSearchInput"]').textContent = getActiveRoute() ? t("Search guide stops", "Sök bland guidens stopp") : t("Search current places", "Sök bland aktuella platser");
 }
 
 function resetPlaceFilters({ fitMap = false } = {}) {
@@ -912,6 +924,25 @@ function mapViewPadding() {
   };
 }
 
+// Keep room for the name above the northern point and below the southern one.
+// Compact landscape puts a fixed-width control panel to the right of both.
+function comparisonPadding() {
+  const padding = mapViewPadding();
+  const { width, height, left } = mapStage.getBoundingClientRect();
+  const halfLabel = Math.ceil(Math.min(174, width * .30) / 2) + 6;
+  padding.left = Math.max(padding.left, halfLabel);
+  padding.right = Math.max(padding.right, halfLabel);
+  if (window.matchMedia(COMPACT_LANDSCAPE_MEDIA_QUERY).matches) {
+    const controls = mapStage.querySelector(".map-primary-controls").getBoundingClientRect();
+    padding.top += 38;
+    padding.right = Math.round(width - controls.left + left + halfLabel);
+    padding.bottom = Math.min(126, Math.max(50, height - padding.top - 52));
+  } else if (!isMobileLayout()) {
+    padding.top += 42;
+  }
+  return padding;
+}
+
 function currentMapCamera() {
   if (!mapLoaded || !map) return cameraState;
   const center = map.getCenter();
@@ -988,6 +1019,7 @@ function urlForCurrentState({ clean = false, includeImplicitPlace = false } = {}
   if (serializedMapView) url.searchParams.set(MAP_VIEW_QUERY_PARAM, serializedMapView);
   if (serializePlace && hasShareableDetailTab) {
     url.searchParams.set("tab", state.detailTab);
+    if (state.comparison) url.searchParams.set("compare", state.comparison.modernId);
   }
   if (cameraUrlActive) {
     const camera = serializeMapCamera(currentMapCamera());
@@ -1072,6 +1104,11 @@ function frameCurrentUrlState(animated = false) {
     return;
   }
 
+  if (state.comparison) {
+    focusOnLocations([state.selectedId], animated);
+    urlFramePending = false;
+    return;
+  }
   const route = getActiveRoute();
   if (route) {
     const visibleIds = new Set(visiblePlacesCache.map((place) => place.id));
@@ -1124,6 +1161,10 @@ function restoreUrlStateFromLocation({ frame = true, syncUrl = true } = {}) {
     if (route?.id === "jesus_final_route" && explicitPlace === "a231f80" && matchesFilters(placeById("aaf03fa"))) {
       explicitPlace = "aaf03fa";
     }
+    // Shared links to the two Judean stops now belong to the Jerusalem guide.
+    if (route?.id === "jesus_galilee_route" && ["a4f35bc", "a15257a"].includes(explicitPlace)) {
+      route = storyRoutes.find(item => item.id === "jesus_final_route");
+    }
     if (route && explicitPlace && !route.locations.includes(explicitPlace)) route = null;
     state.route = route?.id || null;
     state.journeyGuideOpen = Boolean(route && savedUi.journeyGuideOpen);
@@ -1145,12 +1186,13 @@ function restoreUrlStateFromLocation({ frame = true, syncUrl = true } = {}) {
     }
 
     state.detailTab = explicitPlace && detailTabs.includes(requestedTab) ? requestedTab : "overview";
+    state.comparison = state.detailTab === "evidence" ? comparisonFor(placeById(explicitPlace), params.get("compare")) : null;
     state.referenceBook = typeof savedUi.referenceBook === "string" ? savedUi.referenceBook : "all";
     state.referenceSearch = typeof savedUi.referenceSearch === "string" ? savedUi.referenceSearch.slice(0, 160) : "";
     state.referenceLimit = Number.isInteger(savedUi.referenceLimit) ? clamp(savedUi.referenceLimit, REFERENCE_PAGE_SIZE, 100000) : REFERENCE_PAGE_SIZE;
     state.placeListLimit = PLACE_LIST_PAGE_SIZE;
     const savedSheet = savedUi.sheet;
-    state.placeSheet = isMobileLayout() && (savedSheet === "full" || savedSheet !== "peek" && explicitPlace && state.detailTab !== "overview") ? "full" : "peek";
+    state.placeSheet = isMobileLayout() && (savedSheet === "full" || savedSheet !== "peek" && !state.comparison && explicitPlace && state.detailTab !== "overview") ? "full" : "peek";
     detailPlaceId = state.selectedId;
     renderAll({ urlMode: null });
   } finally {
@@ -1555,7 +1597,15 @@ function setDetailTab(tab, place, visiblePlaces) {
   if (!detailTabs.includes(tab) || !place || state.detailTab === tab) return false;
   rememberDetailScroll(place.id, state.detailTab);
   const nextScrollTop = detailScrollPositions.get(detailScrollKey(place.id, tab)) || 0;
+  const wasComparing = Boolean(state.comparison);
+  state.comparison = null;
   state.detailTab = tab;
+  if (wasComparing) {
+    renderSummary(visiblePlaces);
+    renderMobilePlaceSummary(place);
+    renderMap(visiblePlaces);
+    focusOnLocations([place.id]);
+  }
   selectedPlaceUrlActive = true;
   syncDocumentTitle();
   if (tab === "references" && state.referenceLimit < REFERENCE_PAGE_SIZE) {
@@ -1590,11 +1640,12 @@ function syncMapPadding(duration = motionDuration(180)) {
   // Padding-only easing cancels a running fit. Finish its destination before
   // a drawer changes the layout, so quick interactions cannot strand the map.
   if (map.isMoving() && mapFrameIntent?.kind === "atlas") fitDefaultView(false);
-  else if (map.isMoving() && mapFrameIntent?.kind === "places") focusOnLocations(mapFrameIntent.ids, false);
+  else if (map.isMoving() && mapFrameIntent?.kind === "places") focusOnLocations(mapFrameIntent.ids, false, { frame: mapFrameIntent.frame });
   else map.easeTo({ padding: mapViewPadding(), duration });
 }
 
 function fitCurrentPlaces(animated = false) {
+  if (state.comparison) return focusOnLocations([state.selectedId], animated);
   const route = getActiveRoute();
   const routePlaces = route ? visibleRoutePlaces(route, visiblePlacesCache) : [];
   if (routePlaces.length) {
@@ -1606,17 +1657,30 @@ function fitCurrentPlaces(animated = false) {
   }
 }
 
-function focusOnLocations(ids, animated = true, { preserveZoom = false, minimumZoom = null } = {}) {
+function focusOnLocations(ids, animated = true, { preserveZoom = false, minimumZoom = null, frame = "auto" } = {}) {
   const points = ids.map((id) => placeById(id)).filter(Boolean);
   if (!points.length) return;
   clearCameraLink();
   if (!mapLoaded || !map) return;
-  mapFrameIntent = { kind: "places", ids: points.map((place) => place.id) };
+  mapFrameIntent = { kind: "places", frame, ids: points.map((place) => place.id) };
 
   if (points.length === 1) {
     const place = points[0];
+    if (state.comparison && place.id === state.selectedId) {
+      const other = state.comparison;
+      const bounds = new maplibregl.LngLatBounds([place.lng, place.lat], [place.lng, place.lat]).extend([other.lng, other.lat]);
+      const padding = comparisonPadding();
+      map.fitBounds(bounds, { padding, absolutePadding: true, maxZoom: 18, duration: animated ? motionDuration(500) : 0 });
+      return;
+    }
+    if (geography?.placeId === place.id && geography.bbox && frame !== "pin") {
+      map.fitBounds(shapeBounds(place, geography, frame === "full"), {
+        padding: mapViewPadding(), absolutePadding: true, maxZoom: 14, duration: animated ? motionDuration(600) : 0
+      });
+      return;
+    }
     const broadType = ["region", "island", "body of water", "river"].some((type) => place.types.includes(type));
-    const zoom = Math.max(broadType ? 6 : 9, preserveZoom ? map.getZoom() : 0);
+    const zoom = Math.max(frame === "pin" ? 11 : broadType ? 6 : 9, preserveZoom ? map.getZoom() : 0);
     if (preserveZoom) mapFrameIntent = null;
     map.easeTo({
       center: [place.lng, place.lat],
@@ -1650,12 +1714,20 @@ function focusOnLocations(ids, animated = true, { preserveZoom = false, minimumZ
   } else map.fitBounds(bounds, fitOptions);
 }
 
-function centerPlaceFromDetails(placeId) {
+function compareLocation(modernId) {
+  const place = placeById(state.selectedId);
+  state.comparison = comparisonFor(place, modernId);
+  mapLegend.open = false;
+  renderAll({ urlMode: "replace" });
+  centerPlaceFromDetails(place.id, "auto", false);
+}
+
+function centerPlaceFromDetails(placeId, frame = "auto", preserveZoom = frame === "auto") {
   if (isMobileLayout()) {
     setPlaceSheetState("peek");
     mapStage.focus({ preventScroll: true });
   }
-  focusOnLocations([placeId], true, { preserveZoom: true });
+  focusOnLocations([placeId], true, { preserveZoom, frame });
 }
 
 function selectPlaceFromDetailNav(placeId) {
@@ -1940,7 +2012,8 @@ function getRouteOptions() {
     ...storyRoutes.map((route) => ({
       id: route.id,
       title: route.title,
-      subtitle: route.subtitle,
+      kind: route.kind,
+      subtitle: route.stops.map(stop => stop.name || atlasPlaceName(placeById(stop.id))).join(", "),
       language: route.language || "en"
     })).sort((a, b) => Number(b.language === locale.language) - Number(a.language === locale.language))
   ];
@@ -2059,7 +2132,7 @@ function handleViewportChange() {
       }
     }
     if (mapFrameIntent?.kind === "atlas") fitDefaultView(false);
-    else if (mapFrameIntent?.kind === "places") focusOnLocations(mapFrameIntent.ids, false);
+    else if (mapFrameIntent?.kind === "places") focusOnLocations(mapFrameIntent.ids, false, { frame: mapFrameIntent.frame });
     else map.easeTo({ padding: mapViewPadding(), duration: 0 });
     collapseCompactMapAttribution();
   }
@@ -2138,7 +2211,11 @@ function handleRouteSelection(routeId) {
   const previousRoute = state.route;
   const previousSelectedId = state.selectedId;
   state.route = routeId || null;
-  if (previousRoute !== state.route) state.journeyGuideOpen = false;
+  if (previousRoute !== state.route) {
+    state.journeyGuideOpen = false;
+    state.comparison = null;
+    if (state.route) state.detailTab = "overview";
+  }
   activeCoordinateStackKey = null;
   const route = getActiveRoute();
 
@@ -2243,8 +2320,8 @@ function renderRoutePicker() {
   const closeHadFocus = document.activeElement.id === "routeMenuClose";
   const previousScroll = routeMenu.querySelector(".route-menu-options")?.scrollTop || 0;
   const selected = getCurrentRouteOption();
-  routePickerButton.setAttribute("aria-label", selected.id ? t(`Journeys: ${selected.title} selected; choose a journey`, `Resor, ${selected.title} vald. Välj en resa`) : t("Journeys: explore journey guides", "Resor, utforska reseguider"));
-  routePickerButton.title = selected.id ? selected.title : t("Explore journey guides", "Utforska reseguider");
+  routePickerButton.setAttribute("aria-label", selected.id ? t(`Guides, ${selected.title} selected. Choose a guide`, `Guider, ${selected.title} vald. Välj en guide`) : t("Guides, explore journeys and themes", "Guider, utforska resor och teman"));
+  routePickerButton.title = selected.id ? selected.title : t("Explore journeys and themes", "Utforska resor och teman");
   updateJourneyMenu({ options: getRouteOptions(), selected: selected.id, close: () => closeRouteMenu(true) });
   if (!routeMenu.hidden) {
     routeMenu.querySelector(".route-menu-options").scrollTop = previousScroll;
@@ -2293,7 +2370,7 @@ function renderActiveFilters(visiblePlaces) {
   syncSearchControls();
 
   const noun = route ? "stop" : "place";
-  const label = tokens.length ? noun : route ? "journey stop" : "mapped place";
+  const label = tokens.length ? noun : route?.kind === "collection" ? "guide stop" : route ? "journey stop" : "mapped place";
   updateActiveFilters({
     tokens,
     summary: pluralize(visiblePlaces.length, label),
@@ -2329,6 +2406,7 @@ function ensureDetailState(place) {
   const nextId = place?.id || null;
   if (detailPlaceId === nextId) return false;
   detailPlaceId = nextId;
+  state.comparison = null;
   state.detailTab = "overview";
   state.referenceBook = "all";
   state.referenceSearch = "";
@@ -2424,6 +2502,9 @@ function overviewLocationNote(place) {
   const notes = [];
   if (place.confidence === "unknown") notes.push(t("The location is uncertain.", "Platsens läge är osäkert."));
   if (role === "representative point") {
+    if (place.bestIdentification.resolution.type === "river" && place.bestIdentification.modern.precision?.description === "mouth of river") {
+      return t("The marker shows a river mouth.", "Markören visar en flodmynning.");
+    }
     const type = place.bestIdentification.resolution.type;
     notes.push(type === "river" || type === "road"
       ? t(`The marker shows one point along the ${type}.`, `Markören visar en punkt längs ${type === "river" ? "floden" : "vägen"}.`)
@@ -2488,16 +2569,63 @@ function referenceResults(references) {
   };
 }
 
+function proposalName(item) {
+  const name = item.description || item.name;
+  return (locale.sv ? locationSv(name) : name) || t("Other possible location", "Annan möjlig plats");
+}
+
+function pointDistance(place, alternative) {
+  const km = separationKm(place, alternative);
+  if (!km) return t("Same map point", "Samma kartpunkt");
+  if (km < 1) return formatNumber(Math.max(1, Math.round(km * 1000))) + " m";
+  return formatNumber(km < 10 ? Math.round(km * 10) / 10 : Math.round(km)) + " km";
+}
+
+function geographyEvidence(place) {
+  if (!mapLoaded || !geography || geography.placeId !== place.id) return;
+  if (geography.failed) return {
+    failed: true,
+    note: t("Additional map data could not load. The marker is still available.", "Extra kartdata kunde inte hämtas. Markören finns kvar."),
+    retry: () => loadGeography(place.id, true)
+  };
+  const path = geography.type === "LineString";
+  let note;
+  if (geography.kind === "region") {
+    note = t("Darker shading shows where more sources agree on the region’s extent. Its borders are uncertain.",
+      "Mörkare partier visar var fler källor är överens om områdets utbredning. Gränserna är osäkra.");
+  } else if (geography.kind === "approximate") {
+    note = path ? t("The line shows an approximate course.", "Linjen visar en ungefärlig sträckning.")
+      : t("The shaded area shows an estimated extent.", "Det skuggade området visar den ungefärliga utbredningen.");
+  } else {
+    note = path ? t("The line follows a modern course, which may have changed since biblical times.",
+      "Linjen visar en nutida sträckning som kan ha ändrats sedan biblisk tid.")
+      : t("The outline follows modern geography. The landscape may have changed since biblical times.",
+        "Konturen visar dagens geografi. Landskapet kan ha förändrats sedan biblisk tid.");
+  }
+  if (place.id === "a012705") note = t("The modern course from Khartoum to the Rosetta mouth ends about 800 m from the marker on this map. The delta channels have changed since antiquity.",
+    "Linjen visar dagens lopp från Khartoum till Rosettagrenens mynning. Den slutar cirka 800 m från markören. Deltats flodarmar har ändrats sedan antiken.");
+  return {
+    note,
+    frame: target => centerPlaceFromDetails(place.id, target),
+    label: path ? t("Show mapped course", "Visa sträckningen") : t("Show area", "Visa området")
+  };
+}
+
 function locationEvidence(place) {
   const best = place.bestIdentification;
   const modern = best?.modern;
   const source = modern?.coordinateSource;
   const modernName = modern?.name || best?.name || t("No named modern identification", "Nutida namn saknas");
-  const sourceName = best?.description || modernName;
-  const description = locale.sv ? locationSv(sourceName) : sourceName;
+  const description = proposalName(best);
+  const review = identificationNotes[place.id];
   return {
     description,
-    confidence: confidenceLabel(place.confidence), level: place.confidence, note: overviewLocationNote(place),
+    confidence: confidenceLabel(place.confidence), level: place.confidence,
+    note: review?.[locale.language] || overviewLocationNote(place),
+    review: review && { url: review.url, source: review.source },
+    geography: geographyEvidence(place),
+    compare: mapLoaded && !mapFallback.classList.contains("is-visible") ? compareLocation : undefined,
+    comparing: state.comparison?.modernId,
     coordinateSource: source,
     precision: (locale.sv && precisionSv[modern?.precision?.description]) || modern?.precision?.description || t("No precision description is listed.", "Uppgift om precision saknas."),
     modernName: locale.sv ? locationSv(modernName) : modernName,
@@ -2506,7 +2634,9 @@ function locationEvidence(place) {
       { title: t("Point-selection notes", "Anmärkningar om kartpunkten"), items: modern?.precisionNotes || [] }
     ],
     alternatives: place.alternatives.map(item => ({
-      name: (locale.sv ? locationSv(item.description || item.name) : item.description || item.name) || t("Other possible location", "Annan möjlig plats"),
+      id: item.modernId, name: proposalName(item), url: item.modern.url,
+      distance: pointDistance(place, item), samePoint: !separationKm(place, item),
+      approximate: item.resolution.lonlatType !== "point",
       confidence: confidenceLabel(item.confidence), score: item.locationScore
     })),
     candidates: place.candidateCount, sourceScore: openBibleScoreLine(place),
@@ -2566,10 +2696,11 @@ function renderDetails(place, visiblePlaces) {
   const references = referenceDetailsForPlace(place);
   const swedish = locale.sv ? placesSv[place.id] : null;
   const introduction = locale.sv && (swedish?.summary || nameNotesSv[place.id]?.note);
+  const stop = route?.stops.find(item => item.id === place.id);
   const featured = (swedish?.references || context?.references || [])
     .map(label => references.find(ref => ref.readable === label)).filter(Boolean);
   // Short lists read in full on the overview. Longer ones lead with a few passages.
-  const preview = references.length <= 12 ? references : featured.length ? featured : references.slice(0, 3);
+  const preview = stop ? stopPassages(stop, references) : references.length <= 12 ? references : featured.length ? featured : references.slice(0, 3);
   const visibleIds = new Set(visiblePlaces.map(item => item.id));
   const order = route ? route.locations.map(placeById).filter(item => item && visibleIds.has(item.id)) : visiblePlaces;
   const index = order.findIndex(item => item.id === place.id);
@@ -2597,8 +2728,8 @@ function renderDetails(place, visiblePlaces) {
     },
     illustration: place.id === "a15257a",
     tab: state.detailTab, onTab: tab => setDetailTab(tab, place, visiblePlaces),
-    context: introduction || context?.summary,
-    contextLanguage: introduction ? "sv" : "en",
+    context: stop?.text || introduction || context?.summary,
+    contextLanguage: stop ? locale.language : introduction ? "sv" : "en",
     passages: preview,
     references: readerReferences(place, visiblePlaces, references), evidence: locationEvidence(place),
     journey, related: storyRoutes.filter(item => item.locations.includes(place.id)), onRoute: handleRouteSelection,
@@ -2646,8 +2777,8 @@ function syncPlacesPanelContext(stackPlaces) {
   const filters = getActiveFilterTokens({ includeSearch: false });
   const filterText = filters.length ? `${t("Filters", "Filter")}: ${filters.join(" · ")}` : "";
   placesPanel.classList.toggle("is-search-mode", inSearchMode);
-  placesKicker.textContent = inStackMode ? t("Same map point", "Samma kartpunkt") : inSearchMode ? route ? t("Search this journey", "Sök i resan") : t("Search", "Sök") : route ? t("Journey guide", "Reseguide") : t("Current places", "Aktuella platser");
-  placesTitle.textContent = inStackMode ? t("Choose a place", "Välj en plats") : inSearchMode ? t("Search results", "Sökresultat") : route ? t("Journey stops", "Resans stopp") : t("Place list", "Platslista");
+  placesKicker.textContent = inStackMode ? t("Same map point", "Samma kartpunkt") : inSearchMode ? route ? t("Search this guide", "Sök i guiden") : t("Search", "Sök") : route?.kind === "collection" ? t("Themed guide", "Temaguide") : route ? t("Journey guide", "Reseguide") : t("Current places", "Aktuella platser");
+  placesTitle.textContent = inStackMode ? t("Choose a place", "Välj en plats") : inSearchMode ? t("Search results", "Sökresultat") : route ? t("Guide stops", "Guidens stopp") : t("Place list", "Platslista");
   placesSearchForm.hidden = inStackMode;
   placesContextNote.textContent = inStackMode
     ? `${t(`These ${formatNumber(stackPlaces.length)} visible places share this mapped coordinate.`, `${formatNumber(stackPlaces.length)} platser delar den här kartpunkten.`)}${filterText ? ` ${filterText}.` : ""}`
@@ -2790,14 +2921,14 @@ function renderPlaceList(visiblePlaces) {
   listCounter.textContent = pluralize(visiblePlaces.length, noun);
   updateList({
     label: activeCoordinateStackKey ? t("Places at this map point", "Platser vid samma kartpunkt")
-      : activeSearchLabel() ? t("Search results", "Sökresultat") : route ? t("Journey stops", "Resans stopp") : t("Current places", "Aktuella platser"),
+      : activeSearchLabel() ? t("Search results", "Sökresultat") : route ? t("Guide stops", "Guidens stopp") : t("Current places", "Aktuella platser"),
     pinned: selectedIndex >= renderedCount ? { item: placeEntry(visiblePlaces[selectedIndex]), index: selectedIndex } : undefined,
     rows: visibleSlice.map(placeEntry), total: visiblePlaces.length, selected: state.selectedId,
     select: selectPlaceFromList,
     next: Math.min(PLACE_LIST_PAGE_SIZE, hidden),
     load: () => extendPlaceList({ restoreFocusToLoadMore: true }),
     end: activeCoordinateStackKey ? `${listCounter.textContent} ${t("at this map point.", "vid den här kartpunkten.")}`
-      : route ? `${listCounter.textContent} ${t("in this journey.", "på resan.")}` : `${t("Showing all", "Visar alla")} ${listCounter.textContent}.`
+      : route ? `${listCounter.textContent} ${t("in this guide.", "i guiden.")}` : `${t("Showing all", "Visar alla")} ${listCounter.textContent}.`
   });
   observePlaceListMore(document.getElementById("placeListMore"));
 }
@@ -2822,7 +2953,7 @@ function summaryAnnouncementFor(visiblePlaces) {
     if (!visiblePlaces.length) {
       const filterContext = hasActivePlaceFilters() ? " with the current filters" : "";
       const filterSuggestion = hasActivePlaceFilters() ? " You can also reset the current filters." : "";
-      return `No ${noun}s match “${query}”${filterContext}. Try another name, location, Bible reference, type, or journey.${filterSuggestion}`;
+      return `No ${noun}s match “${query}”${filterContext}. Try another name, location, Bible reference, type, or guide.${filterSuggestion}`;
     }
     return `${pluralize(visiblePlaces.length, noun)} ${visiblePlaces.length === 1 ? "matches" : "match"} “${query}”. Open the ${route ? "stop" : "place"} list to see why.`;
   }
@@ -2867,14 +2998,14 @@ function renderSummary(visiblePlaces, { immediate = true } = {}) {
   document.getElementById("mapTitle").textContent = route?.title || (query ? t("Places matching your search", "Platser som matchar sökningen") : t("Explore the biblical world", "Utforska Bibelns värld"));
   document.getElementById("mapTitle").lang = route ? route.language || "en" : locale.language;
   zoomHome.disabled = !mapLoaded || !visiblePlaces.length;
-  const fitLabel = route && !routeWithoutStops ? t("Fit journey stops", "Visa resans alla stopp") : query || hasActivePlaceFilters() ? t("Fit matching places", "Visa matchande platser") : t("Fit all places", "Visa alla platser");
+  const fitLabel = state.comparison ? t("Fit both locations", "Visa båda platserna") : route && !routeWithoutStops ? t("Fit all stops", "Visa alla stopp") : query || hasActivePlaceFilters() ? t("Fit matching places", "Visa matchande platser") : t("Fit all places", "Visa alla platser");
   zoomHome.setAttribute("aria-label", fitLabel);
   zoomHome.title = fitLabel;
   visibleCount.textContent = formatNumber(visiblePlaces.length);
   document.getElementById("placesToggleLabel").textContent = route ? t("Stops", "Stopp") : t("Places", "Platser");
   placesToggle.setAttribute(
     "aria-label",
-    `${route ? t("Stops", "Stopp") : t("Places", "Platser")} ${formatNumber(visiblePlaces.length)}: ${query ? t("open search results", "öppna sökresultat") : route ? t("open journey stops", "öppna resans stopp") : t("open place list", "öppna platslistan")}`
+    `${route ? t("Stops", "Stopp") : t("Places", "Platser")} ${formatNumber(visiblePlaces.length)}: ${query ? t("open search results", "öppna sökresultat") : route ? t("open guide stops", "öppna guidens stopp") : t("open place list", "öppna platslistan")}`
   );
   listCounter.textContent = pluralize(visiblePlaces.length, route ? "stop" : "place");
 
@@ -2892,6 +3023,9 @@ function syncDocumentTitle() {
 }
 
 function renderMapLegend(route) {
+  const comparing = Boolean(state.comparison);
+  comparisonExit.hidden = !comparing;
+  mapLegend.style.visibility = comparing ? "hidden" : "";
   const nextKey = `${locale.language}:${route?.id || "atlas"}`;
   if (mapLegendBody.dataset.context === nextKey) return;
   mapLegendBody.dataset.context = nextKey;
@@ -2901,9 +3035,10 @@ function renderMapLegend(route) {
     return;
   }
   mapLegendBody.innerHTML = `
-    <div class="journey-key-row"><span class="legend-step-marker" aria-hidden="true">1</span><p>${t("Numbers follow the journey's stop list. Select a stop to explore it.", "Siffrorna visar resans stopp i ordning. Välj ett stopp för att läsa mer.")}</p></div>
+    <div class="journey-key-row"><span class="legend-step-marker" aria-hidden="true">1</span><p>${t("Numbers follow the guide’s stop list. Select a stop to explore it.", "Siffrorna följer ordningen i guiden. Välj ett stopp för att läsa mer.")}</p></div>
     <div class="journey-key-row"><span class="legend-stop-group" aria-hidden="true">3<small>${t("stops", "stopp")}</small></span><p>${t("Nearby stops share a group. Select it to zoom in; stops at the same point open a list.", "Närliggande stopp visas i en grupp. Välj gruppen för att zooma in. Stopp på samma punkt visas i en lista.")}</p></div>
-    <div class="journey-key-row"><span class="legend-route-line" aria-hidden="true"></span><p>${t("Dashed lines connect selected places schematically. They do not trace an exact historical path.", "Streckade linjer visar ordningen mellan stoppen. Den historiska färdvägen kan ha sett annorlunda ut.")}</p></div>
+    ${route.kind === "collection" ? `<p>${t("These places share a theme. The numbers give a reading order.", "Platserna har ett gemensamt tema. Siffrorna visar i vilken ordning du kan läsa om dem.")}</p>` : `
+    <div class="journey-key-row"><span class="legend-route-line" aria-hidden="true"></span><p>${t("Dashed lines connect selected places schematically. They do not trace an exact historical path.", "Streckade linjer visar ordningen mellan stoppen. Den historiska färdvägen kan ha sett annorlunda ut.")}</p></div>`}
     <p class="legend-caveat">${t("Clay highlights your selected stop. Open the place for its location confidence.", "Det valda stoppet markeras i terrakotta. Öppna platsen för att se hur säkert den har identifierats.")}</p>
     ${keyboardHint.outerHTML}
   `;
@@ -2926,7 +3061,8 @@ function renderMobilePlaceSummary(place) {
   mobilePlaceSummaryTitle.textContent = displayPlaceName(place);
   const types = place.types.filter(type => type !== "special");
   const kind = types.length > 2 ? t("Multiple types", "Flera typer") : types.map(typeLabel).join(" / ") || placeTypeLabel(place);
-  mobilePlaceSummaryMeta.textContent = routePosition >= 0
+  mobilePlaceSummaryMeta.textContent = state.comparison
+    ? t("Comparing proposed locations", "Jämför föreslagna platser") : routePosition >= 0
     ? `${t("Stop", "Stopp")} ${routePosition + 1} ${t("of", "av")} ${route.locations.length} · ${route.title}`
     : `${kind} · ${confidenceLabel(place.confidence)} ${t("confidence", "säkerhet")} · ${summary.total ? pluralize(summary.total, "verse") : t("No verses", "Inga verser")}`;
 }
@@ -2985,7 +3121,7 @@ function firstBaseSymbolLayerId() {
 
 function ensureMapViewLayer(overlay) {
   if (!mapLoaded || !map || !overlay) return;
-  const beforeLayerId = firstBaseSymbolLayerId();
+  const beforeLayerId = firstBaseSymbolLayerId() || map.getLayer("openbible-geography-fill")?.id;
 
   if (failedMapViewSourceIds.has(overlay.sourceId)) {
     if (map.getLayer(overlay.layer.id)) map.removeLayer(overlay.layer.id);
@@ -3115,6 +3251,17 @@ function nearestMapFeature(features = [], point) {
 
 function ensurePlaceLayers() {
   if (!mapLoaded || !map || map.getSource(SOURCE_ID)) return;
+  addGeographyLayers(map);
+  const instance = map;
+  loadGeography = geographyLoader(instance, (placeId, entry) => {
+    if (instance !== map || placeId !== state.selectedId || state.comparison) return;
+    geography = { ...entry, placeId };
+    renderDetails(placeById(placeId), visiblePlacesCache);
+    // Respect a shared camera, a journey overview or any manual pan while loading.
+    if (entry.bbox && mapFrameIntent?.kind === "places" && mapFrameIntent.ids.length === 1 && mapFrameIntent.ids[0] === placeId && mapFrameIntent.frame === "auto") {
+      focusOnLocations([placeId], false);
+    }
+  });
   map.addSource(SOURCE_ID, atlasSource());
   map.addSource(COORDINATE_STACK_SOURCE_ID, { type: "geojson", data: featureCollection() });
   atlasLayers({
@@ -3162,6 +3309,7 @@ function ensurePlaceLayers() {
     const interactiveAtPoint = Number.isFinite(clientX) && Number.isFinite(clientY)
       && document.elementsFromPoint(clientX, clientY).some((element) => element.closest(interactiveSelector));
     if (interactiveTarget || interactiveAtPoint) return;
+    if (state.comparison) return compareLocation(null);
     const hitFeatures = map.queryRenderedFeatures(event.point, { layers: [HIT_LAYER_ID, COORDINATE_STACK_HIT_LAYER_ID, CLUSTER_HIT_LAYER_ID, ROUTE_STOP_HIT_LAYER_ID] });
     if (hitFeatures.length) return;
     if (openDrawer === "places") closeDrawers();
@@ -3232,7 +3380,18 @@ function renderMap(visiblePlaces) {
   applyMapView();
   if (!mapLoaded || !map) return;
   ensurePlaceLayers();
-  updateRouteData(visiblePlaces);
+  const other = state.comparison;
+  updateRouteData(other ? [] : visiblePlaces);
+  const selected = placeById(state.selectedId);
+  loadGeography(!other && selected?.bestIdentification.resolution.lonlatType === "representative point" ? selected.id : null);
+  proposalMarkers.forEach(marker => marker.remove());
+  proposalMarkers = [];
+  if (other) {
+    const best = placeById(state.selectedId).bestIdentification;
+    proposalMarkers = comparisonMarkers(map, maplibregl.Marker, [best, other].map(item => ({
+      lat: item.lat, lng: item.lng, label: proposalName(item)
+    })));
+  }
 
   const source = map.getSource(SOURCE_ID);
   const stackSource = map.getSource(COORDINATE_STACK_SOURCE_ID);
@@ -3240,7 +3399,7 @@ function renderMap(visiblePlaces) {
   mapDataRevision += 1;
   // Reading order must not change how the map groups the same result set.
   const visibleIds = new Set(visiblePlaces.map((place) => place.id));
-  const atlasPlaces = getActiveRoute() ? [] : allPlaces.filter((place) => visibleIds.has(place.id));
+  const atlasPlaces = other || getActiveRoute() ? [] : allPlaces.filter((place) => visibleIds.has(place.id));
   const coordinateGroups = groupPlacesByCoordinate(atlasPlaces);
   source.setData(featureCollection(atlasPlaces.map((place) => featureForPlace(place, coordinateGroups))));
   stackSource.setData(featureCollection(coordinateStacks(atlasPlaces).map(featureForCoordinateStack)));
@@ -3261,6 +3420,8 @@ function retryMap() {
   const focusWasInFallback = mapFallback.contains(document.activeElement);
   window.clearTimeout(fallbackTimer);
   mapDataRevision += 1;
+  if (mapLoaded) loadGeography?.(null);
+  geography = null;
   mapLoaded = false;
   pendingMapViewSourceId = null;
   failedMapViewSourceIds.clear();
@@ -3372,14 +3533,15 @@ function initializeMap() {
     style: ATLAS_STYLE_URL,
     bounds: datasetBounds(),
     fitBoundsOptions: { padding: mapViewPadding(), absolutePadding: true, duration: 0 },
-    maxBounds: datasetBounds(3),
+    // Some proposed sites and river courses extend beyond the primary pins.
+    maxBounds: [[-35, -20], [110, 65]],
     fadeDuration: 0,
     dragRotate: true,
     pitchWithRotate: false,
     keyboard: false,
     cooperativeGestures: false,
     attributionControl: {
-      customAttribution: `${externalLinkMarkup("OpenBible.info Bible Geocoding Data", sourceMeta.sourceUrl, "map-attribution-link")} ${sourceMeta.license}`
+      customAttribution: `${externalLinkMarkup("OpenBible.info Bible Geocoding Data", sourceMeta.sourceUrl, "map-attribution-link")} ${sourceMeta.license} · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>`
     }
   });
   const mapInstance = map;
@@ -3480,6 +3642,8 @@ function renderAll({ urlMode = "replace", summaryImmediate = true } = {}) {
   const visiblePlaces = getVisiblePlaces();
   normalizeSelection(visiblePlaces);
   const selectedPlace = placeById(state.selectedId);
+  if (detailPlaceId !== state.selectedId || state.detailTab !== "evidence") state.comparison = null;
+  if (geography?.placeId !== state.selectedId || state.comparison) geography = null;
   renderRoutePicker();
   if (openDrawer === "filters") renderFilterOptions();
   renderActiveFilters(visiblePlaces);
@@ -3550,6 +3714,10 @@ function endSearchComposition(event) {
 }
 
 function bindGlobalEvents() {
+  comparisonExit.addEventListener("click", () => {
+    compareLocation(null);
+    mapStage.focus({ preventScroll: true });
+  });
   mapViewDismiss.addEventListener("click", () => {
     announceMapView(`${mapViewLabel(mapViewById(state.mapView))} ${t("view selected.", "har valts.")}`);
     focusMapViewControl();
@@ -3681,6 +3849,7 @@ function bindGlobalEvents() {
     }
     if (event.key !== "Escape") return;
     if (closeTopMobileOverlay()) event.preventDefault();
+    else if (state.comparison) compareLocation(null);
   });
 
   zoomIn.addEventListener("click", () => {

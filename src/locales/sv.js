@@ -1,9 +1,76 @@
+import { journeyContent } from "../data/journey-content.js";
 import { additionalPlacesSv } from "./places-sv.js";
 
 // Swedish editorial content keyed by OpenBible ancient ID. Names follow SFB15.
 // A missing entry keeps the original English display name and context.
 export const placesSv = {
   ...additionalPlacesSv,
+  a012705: { ...additionalPlacesSv.a012705,
+    summary: "I faraos dröm stiger kor upp ur Nilen. När den första plågan drabbar Egypten förvandlas vattnet i Nilen till blod."
+  },
+  a3f5814: { ...additionalPlacesSv.a3f5814,
+    summary: "Första Moseboken berättar att både Abraham och Isak vistades i Gerar. I båda berättelserna heter kungen Abimelek."
+  },
+  a079b21: { ...additionalPlacesSv.a079b21,
+    summary: "Raamses var en av faraos förrådsstäder. Härifrån gav sig israeliterna av mot Suckot."
+  },
+  aa28709: { ...additionalPlacesSv.aa28709,
+    summary: "Suckot var en lägerplats mellan Raamses och Etam på vägen ut ur Egypten."
+  },
+  a05ebb7: { ...additionalPlacesSv.a05ebb7,
+    summary: "I Refidim saknade folket vatten att dricka. Här blev israeliterna också anfallna av Amalek."
+  },
+  ac2cef0: { ...additionalPlacesSv.ac2cef0,
+    summary: "Fjärde Moseboken förlägger Kadesh till öknen Zin. Här dog Mirjam och här begravdes hon."
+  },
+  ab94aea: { ...additionalPlacesSv.ab94aea,
+    summary: "Vid Gilgal nära Jeriko slog israeliterna läger efter övergången av Jordan. Josua reste tolv stenar från floden som ett minnesmärke."
+  },
+  a513646: { ...additionalPlacesSv.a513646,
+    summary: "Domarboken berättar hur staden Laish fick namnet Dan. Senare ställde Jerobeam upp en av sina guldkalvar här."
+  },
+  a80d317: { ...additionalPlacesSv.a80d317,
+    summary: "Basha och Omri regerade från Tirsa innan Samaria blev huvudstad i nordriket."
+  },
+  a3d2f0a: { ...additionalPlacesSv.a3d2f0a,
+    summary: "Hesekiel berättar om syner han fick när han var bland de bortförda vid floden Kebar i Babylonien."
+  },
+  aee679c: { ...additionalPlacesSv.aee679c,
+    summary: "Lukas berättar att Jesus mötte ett begravningsfölje vid stadsporten i Nain och väckte en änkas son till liv."
+  },
+  a7de69e: { ...additionalPlacesSv.a7de69e,
+    summary: "När Jesus och lärjungarna gått i land vid Gennesaret kom folk från trakten dit med sina sjuka."
+  },
+  a9fc13a: { ...additionalPlacesSv.a9fc13a,
+    summary: "Markus berättar hur Jesus botade en blind man utanför Betsaida. Lukas nämner orten i berättelsen om när Jesus mättade fem tusen."
+  },
+  abff59d: { ...additionalPlacesSv.abff59d,
+    summary: "Evangelierna nämner Betfage vid Olivberget när Jesus närmade sig Jerusalem."
+  },
+  ac2c4c5: { ...additionalPlacesSv.ac2c4c5,
+    summary: "David gick upp på Olivberget när han flydde från Jerusalem. Lukas berättar att Jesus gick dit för att be innan han greps."
+  },
+  a2c5cc7: { ...additionalPlacesSv.a2c5cc7,
+    summary: "Lod kallas Lydda i Apostlagärningarna. Petrus besökte de troende där när lärjungarna i Joppe skickade bud efter honom."
+  },
+  a30c937: { ...additionalPlacesSv.a30c937,
+    summary: "Filisteerna förde förbundsarken till Ashdod. Apostlagärningarna berättar att Filippus kom hit och fortsatte till Caesarea."
+  },
+  abc2af0: { ...additionalPlacesSv.abc2af0,
+    summary: "Paulus och hans följeslagare seglade från Tyrus till Ptolemais och stannade en dag hos de troende."
+  },
+  a6d306d: { ...additionalPlacesSv.a6d306d,
+    summary: "Barnabas och Saulus lämnade Antiokia och seglade från Seleucia till Cypern."
+  },
+  afa863b: { ...additionalPlacesSv.afa863b,
+    summary: "När Barnabas och Saulus kom till Cypern förkunnade de Guds ord i synagogorna i Salamis."
+  },
+  a314765: { ...additionalPlacesSv.a314765,
+    summary: "I Pafos mötte Paulus och Barnabas ståthållaren Sergius Paulus. Härifrån seglade de vidare till Perge."
+  },
+  a6c704a: { ...additionalPlacesSv.a6c704a,
+    summary: "Paulus och Barnabas kom från Perge till Antiokia i Pisidien. De besökte staden igen på vägen tillbaka till Antiokia i Syrien."
+  },
   af5884f: {
     name: "Nasaret",
     summary: "Jesus växte upp i Nasaret. Lukas berättar hur han återvände till synagogan i sin hemstad, läste ur Jesajas bok och talade till folket."
@@ -158,7 +225,9 @@ export const placesSv = {
   // Include namesakes and nearby features so searches can distinguish them.
   a6e060d: { name: "Betania", aliases: ["Betania på andra sidan Jordan", "Betabara"] },
   // Leave Galilee 2 (a4e39f6) in English. SFB15 names Gilgal at Josh 12:23.
-  a562fcc: { name: "Galileiska sjön", aliases: ["Gennesarets sjö", "Tiberiassjön", "Kinneretsjön"] }
+  a562fcc: { name: "Galileiska sjön", aliases: ["Gennesarets sjö", "Tiberiassjön", "Kinneretsjön"],
+    summary: "Vid Galileiska sjön kallade Jesus fiskare att följa honom. Johannes berättar också hur Jesus visade sig här efter uppståndelsen."
+  }
 };
 
 // Explain exceptional readings without implying that the linked verse uses
@@ -209,48 +278,11 @@ export const nameNotesSv = {
   a6e831d: { note: "I Bibel 2000 slår Judas läger i Hadasha (1 Mack 7:40). Det är en annan plats än Hadasha i Jos 15:37." }
 };
 
-export const journeysSv = {
-  abraham_route: {
-    title: "Abrahams vandring",
-    description: "Utforska platser i berättelsen om Abraham, från Ur och Harran till Kanaan och Egypten."
-  },
-  exodus_route: {
-    title: "Uttåget och ökenvandringen",
-    description: "Följ israeliterna från Egypten till Sinai och vidare mot det utlovade landet. Från Pisga ser Mose ut över landet på andra sidan Jordan."
-  },
-  kingdom_route: {
-    title: "Det delade riket",
-    description: "Utforska platser som förknippas med kungar, profeter och helgedomar i Juda och Israel. Resan avslutas i Damaskus, huvudstaden i Aram."
-  },
-  exile_route: {
-    title: "Exilen och stormakterna",
-    description: "Från Jerusalem går resan till Babel, dit många från Juda fördes i fångenskap, och vidare till det persiska hovet i Susa."
-  },
-  jesus_final_route: {
-    title: "På väg mot Jerusalem",
-    description: "Följ evangeliernas berättelser om Jesu väg från Galileen via Jeriko och Betania till Jerusalem."
-  },
-  peter_coast_route: {
-    title: "Petrus vid kusten",
-    description: "Följ Petrus från Jerusalem till kuststäderna Joppe och Caesarea, där han möter officeren Cornelius."
-  },
-  coast_route: {
-    title: "Evangeliet längs kusten",
-    description: "Utforska hamnstäderna och vägarna längs Medelhavet som förband Judeen med Syrien när evangeliet började spridas."
-  },
-  paul_levant_route: {
-    title: "Paulus i östra Medelhavsområdet",
-    description: "Utforska platser i östra Medelhavsområdet som var viktiga under Paulus första år som kristen, från Damaskus till Caesarea."
-  },
-  aegean_route: {
-    title: "Mot Egeiska havet",
-    description: "Följ de tidiga missionsresorna västerut från Antiokia över Cypern och vidare in i Mindre Asien."
-  },
-  jesus_galilee_route: {
-    title: "Jesus i Galileen",
-    description: "Följ Jesu verksamhet i Galileen och vägen söderut genom Betania till Jerusalem."
-  }
-};
+export const journeysSv = Object.fromEntries(
+  Object.entries(journeyContent).map(([id, guide]) => [
+    id, { title: guide.title.sv, description: guide.description.sv }
+  ])
+);
 
 export const typesSv = {
   river: "Flod", "mountain range": "Bergskedja", settlement: "Bebyggelse",

@@ -77,7 +77,7 @@ export function Toolbar({
           aria-controls="routeMenu"
         >
           <Route />
-          <span>{t("Journeys", "Resor")}</span>
+          <span>{t("Guides", "Guider")}</span>
           <ChevronDown className="route-picker-icon" />
         </Button>
         <div
@@ -151,6 +151,7 @@ export function Toolbar({
 }
 
 type JourneyOption = {
+  kind?: "journey" | "collection";
   language?: string;
   id: string;
   title: string;
@@ -169,11 +170,13 @@ export function JourneyMenu({
   return (
     <>
       <div className="route-menu-head drawer-head">
-        <h2 id="routeMenuTitle">{t("Choose a journey", "Välj en resa")}</h2>
+        <h2 id="routeMenuTitle">
+          {t("Journeys and themes", "Resor och teman")}
+        </h2>
         <Button
           size="icon"
           variant="ghost"
-          aria-label={t("Close journey guides", "Stäng resor")}
+          aria-label={t("Close guides", "Stäng guider")}
           id="routeMenuClose"
           onClick={close}
         >
@@ -183,7 +186,7 @@ export function JourneyMenu({
       <div
         className="route-menu-options"
         role="listbox"
-        aria-label={t("Journey guides", "Reseguider")}
+        aria-label={t("Guides", "Guider")}
       >
         {options.map((option) => (
           <button
@@ -200,7 +203,12 @@ export function JourneyMenu({
               {option.title}
               {option.id === selected && <Check size={18} />}
             </span>
-            <span className="route-option-subtitle">{option.subtitle}</span>
+            <span className="route-option-subtitle">
+              {option.kind === "collection" && (
+                <strong>{t("Theme", "Tema")} · </strong>
+              )}
+              {option.subtitle}
+            </span>
           </button>
         ))}
       </div>

@@ -10,10 +10,10 @@ const abraham = placesInJourney(places, storyRoutes[0]);
 
 test("journey facets count its actual stops instead of the whole atlas", () => {
   const facets = placeFilterFacets(abraham, {});
-  assert.equal(facets.allTypeCount, 7);
-  assert.equal(facets.books.get("Gen"), 7);
+  assert.equal(facets.allTypeCount, 8);
+  assert.equal(facets.books.get("Gen"), 8);
   assert.equal(facets.books.get("Acts"), 3);
-  assert.equal(facets.types.get("settlement"), 6);
+  assert.equal(facets.types.get("settlement"), 7);
   assert.equal(facets.types.get("region"), 2);
 });
 

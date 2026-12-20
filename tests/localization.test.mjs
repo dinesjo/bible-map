@@ -8,7 +8,7 @@ import { suggestPlaceNames } from "../src/data/search-suggestions.js";
 import { referenceMatchesSearch, switchedReferenceQuery } from "../src/data/reference-search.js";
 import { orderAtlasPlaces } from "../src/data/place-order.js";
 import { booksSv, placesSv, typesSv, journeysSv, nameNotesSv, precisionSv } from "../src/locales/sv.js";
-import { addressText, displayAddress, localeFor, localizeRoutes, passageLink } from "../src/locales/locale.js";
+import { addressText, displayAddress, localeFor, localizeRoutes, passageLink, stopPassages } from "../src/locales/locale.js";
 import { placeContext } from "../src/data/place-context.js";
 
 const { places } = JSON.parse(await readFile(new URL("../public/data/openbible-places.json", import.meta.url)));
@@ -22,14 +22,15 @@ test("the Swedish layer covers every journey, introduction and map type using ca
   for (const id of Object.keys(journeysSv)) assert.ok(storyRoutes.some(r => r.id === id), id);
   const local = localizeRoutes(storyRoutes, "sv").find(r => r.id === route.id);
   assert.deepEqual(local.locations, route.locations);
-  assert.equal(local.subtitle, "Nasaret, Kana, Kapernaum, Galileen, Betania, Jerusalem");
+  assert.deepEqual(local.stops.map(stop => stop.name || placesSv[stop.id].name), ["Nasaret", "Kana", "Kapernaum", "Galileiska sjön", "Nain", "Gennesaret", "Betsaida"]);
   assert.equal(route.title, "Jesus in Galilee");
   assert.deepEqual(new Set(Object.keys(journeysSv)), new Set(storyRoutes.map(r => r.id)));
   const stops = new Set(storyRoutes.flatMap(r => r.locations));
-  assert.equal(stops.size, 33);
-  assert.equal(new Set([...stops, ...Object.keys(placeContext)]).size, 35);
+  assert.equal(stops.size, 52);
+  assert.equal(new Set([...stops, ...Object.keys(placeContext)]).size, 58);
   for (const id of new Set([...stops, ...Object.keys(placeContext)])) {
-    assert.ok(placesSv[id].summary);
+    assert.ok(placesSv[id].summary, id);
+    assert.ok(placeContext[id].summary, id);
     const place = byId.get(id);
     const preview = place.verseCount <= 12 ? place.references : placesSv[id].references ?? placeContext[id]?.references;
     assert.ok(preview?.length, id);
@@ -219,14 +220,14 @@ test("Swedish coverage preserves the four unresolved biblical place identities a
   const galilee = byId.get("a4e39f6");
   assert.ok(matchPlaceSearch(createPlaceSearchIndex(galilee), "Galileen"));
   assert.equal(placesSv[galilee.id], undefined);
-  assert.equal(Object.values(placesSv).filter(p => p.summary).length, 35);
+  assert.equal(Object.values(placesSv).filter(p => p.summary).length, 58);
   for (const [id, entry] of Object.entries(placesSv)) {
     assert.ok(entry.name.trim(), id);
     for (const ref of entry.references || []) assert.ok(byId.get(id).references.includes(ref), id + " " + ref);
   }
   assert.equal(placesSv.a041bb3.name, "Samaria");
   assert.equal(placesSv.a282dce.name, "Samarien");
-  assert.equal(storyRoutes.find(r => r.id === "jesus_final_route").locations[2], "aaf03fa");
+  assert.equal(storyRoutes.find(r => r.id === "jesus_final_route").locations[1], "aaf03fa");
   assert.equal(storyRoutes.find(r => r.id === "exodus_route").locations.at(-1), "a231f80");
   assert.equal(byId.get("af301ca").name, "Egypt");
   for (const [language, displayName, query] of [["sv", "Kapernaum", "Capernuam"], ["en", "Capernaum", "Kapernuam"]]) {
@@ -269,4 +270,78 @@ test("each displayed name, alias and passage can be found on its own record in b
       }
     }
   }
+});
+
+test("every stop opens its own readings in both editions without changing atlas references", () => {
+  let readings = 0;
+  let extended = 0;
+  for (const { stops } of storyRoutes) {
+    for (const stop of stops) {
+      const source = byId.get(stop.id).referenceDetails;
+      const passages = stopPassages(stop, source);
+      assert.deepEqual(passages.map(ref => ref.readable), stop.references);
+      assert.ok(passages.length);
+      for (const passage of passages) {
+        readings++;
+        if (passage.readingEnds) extended++;
+        for (const [language, version, i] of [["sv", "SFB15", 1], ["en", "ESV", 0]]) {
+          const { href, label } = passageLink(passage, language);
+          const params = new URL(href).searchParams;
+          assert.equal(params.get("version"), version);
+          const end = passage.readingEnds?.[i];
+          const address = addressText(displayAddress(passage, language));
+          const suffix = end ? address + "–" + end : address;
+          assert.ok(label.endsWith(suffix), label);
+          assert.ok(params.get("search").endsWith(suffix.replace("–", "-")), href);
+        }
+      }
+      assert.ok(source.every(ref => !ref.readingEnds));
+    }
+  }
+  assert.equal(readings, 81);
+  assert.equal(extended, 47);
+});
+
+test("extended passages can differ at both ends between SFB15 and ESV", () => {
+  const ref = byId.get("a15257a").referenceDetails.find(item => item.osis === "Ps.51.18");
+  const [reading] = stopPassages({ references: [ref.readable], ranges: { [ref.readable]: [19, 21] } }, [ref]);
+  assert.equal(new URL(passageLink(reading, "en").href).searchParams.get("search"), "Psalms 51:18-19");
+  assert.equal(new URL(passageLink(reading, "sv").href).searchParams.get("search"), "Psaltaren 51:20-21");
+  assert.equal(passageLink(reading, "sv").label, "Ps 51:20–21");
+});
+
+test("guide-specific names find the same ancient record in either interface", () => {
+  for (const language of ["sv", "en"]) {
+    const routes = localizeRoutes(storyRoutes, language);
+    for (const { stops } of storyRoutes) {
+      for (const { id, name } of stops) {
+        if (!name) continue;
+        const index = createPlaceSearchIndex(byId.get(id), { language, routes });
+        for (const label of Object.values(name)) assert.ok(matchPlaceSearch(index, label), label);
+      }
+    }
+  }
+});
+
+// A reimport can keep the same record counts while changing an identification.
+// Compare against the reviewed table, which is deliberately outside the importer.
+test("guide order, readings and leading candidate data match the editorial review", async () => {
+  const records = ["Guide\tStopp\tPlats\tSFB15\tPlace\tESV\tOpenBible\tLat\tLon\tPunkttyp\tFörstahandsval\tPoäng\tAndrahandsval\tPoäng för andra förslaget"];
+  for (const route of storyRoutes) {
+    for (const [index, stop] of route.stops.entries()) {
+      const place = byId.get(stop.id);
+      const readings = stopPassages(stop, place.referenceDetails);
+      const labels = language => readings.map(ref => passageLink(ref, language).label).join(", ");
+      const candidate = place.bestIdentification;
+      const other = place.alternatives[0];
+      records.push([
+        journeysSv[route.id].title, index + 1, stop.name?.sv || placesSv[place.id].name, labels("sv"),
+        stop.name?.en || place.name.replace(/ \d+$/, ""), labels("en"),
+        place.id, place.lat, place.lng, candidate.resolution.lonlatType,
+        candidate.modernId, candidate.locationScore, other?.modernId || "–", other?.locationScore ?? "–"
+      ].join("\t"));
+    }
+  }
+  const reviewed = await readFile(new URL("../docs/guide-review.tsv", import.meta.url), "utf8");
+  assert.deepEqual(records, reviewed.trimEnd().split(/\r?\n/));
 });

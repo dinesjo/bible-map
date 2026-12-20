@@ -67,7 +67,7 @@
     <section class="atlas-workspace">
       <section class="map-panel glass" aria-label="Atlas">
         <div class="map-strip">
-          <button class="journey-back-button" id="leaveJourney" type="button" aria-label="Back to atlas: leave this journey" data-sv-label="Atlas – lämna resan" hidden><svg class="ui-icon" aria-hidden="true"><use href="#icon-arrow-left"></use></svg><span>Atlas</span></button>
+          <button class="journey-back-button" id="leaveJourney" type="button" aria-label="Back to atlas, leave this guide" data-sv-label="Atlas – lämna guiden" hidden><svg class="ui-icon" aria-hidden="true"><use href="#icon-arrow-left"></use></svg><span>Atlas</span></button>
           <div class="map-strip-title">
             <p class="section-label" data-sv="Kartvy">Atlas view</p>
             <h2 id="mapTitle">Explore the biblical world</h2>
@@ -178,6 +178,11 @@
               <p class="map-keyboard-hint"><strong data-sv="När kartan har fokus">With the map focused:</strong> <span data-sv="kan du flytta den med piltangenterna, zooma med + och − och rotera med Q och E. Tryck på 0 för att visa aktuella platser eller Enter för att öppna listan.">arrow keys pan; + and − zoom; Q and E rotate; 0 fits the current places; Enter opens the place list.</span></p>
             </div>
           </details>
+
+          <button type="button" class="overlay map-legend comparison-exit" id="comparisonExit" hidden aria-label="End comparison" data-sv-label="Avsluta jämförelsen">
+            <svg class="ui-icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+            <span data-sv="Avsluta jämförelsen">End comparison</span>
+          </button>
 
           <section class="overlay map-places-panel glass" id="placesPanel" role="dialog" aria-modal="false" aria-labelledby="placesTitle" aria-hidden="true">
             <div class="drawer-head">
@@ -290,7 +295,7 @@
       </section>
 
       <div class="drawer-scrim" id="drawerScrim" hidden></div>
-      <button class="route-menu-scrim" id="routeMenuScrim" type="button" aria-label="Close route guide chooser" data-sv-label="Stäng resor" aria-hidden="true" tabindex="-1" hidden></button>
+      <button class="route-menu-scrim" id="routeMenuScrim" type="button" aria-label="Close route guide chooser" data-sv-label="Stäng guider" aria-hidden="true" tabindex="-1" hidden></button>
     </section>
 
     <p class="sr-only" id="summaryText" role="status" aria-live="polite" aria-atomic="true">Choose a route guide to highlight a path on the map.</p>

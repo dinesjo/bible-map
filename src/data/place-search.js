@@ -22,12 +22,12 @@ const REASON_LABELS = {
   reference: "Bible reference",
   alternative: "Alternative candidate",
   type: "Place type",
-  journey: "Journey"
+  journey: "Guide"
 };
 
 const SWEDISH_REASONS = {
   name: "Platsnamn", alias: "Även kallad", modern: "Nutida plats", book: "Bibelbok",
-  reference: "Bibelställe", alternative: "Alternativ plats", type: "Platstyp", journey: "Resa"
+  reference: "Bibelställe", alternative: "Alternativ plats", type: "Platstyp", journey: "Guide"
 };
 
 const IDENTITY_FIELDS = new Set(["name", "alias"]);
@@ -166,8 +166,13 @@ export function createPlaceSearchIndex(place, { displayName = place?.name || "",
   routes.forEach((route) => {
     const stopIndex = route.locations?.indexOf(place?.id) ?? -1;
     if (stopIndex === -1) return;
+    const guide = storyRoutes.find(item => item.id === route.id);
+    const names = guide?.stops.find(stop => stop.id === place.id)?.name;
+    for (const name of Object.values(names || {})) {
+      if (!canonicalNormalized.has(normalizeSearchText(name))) addEntry(entries, seen, "alias", name);
+    }
     addEntry(entries, seen, "journey", route.title, {
-      searchValues: [journeysSv[route.id]?.title, storyRoutes.find(item => item.id === route.id)?.title],
+      searchValues: [journeysSv[route.id]?.title, guide?.title],
       detail: sv ? `Stopp ${stopIndex + 1} av ${route.locations.length}` : `Stop ${stopIndex + 1} of ${route.locations.length}`,
       weight: stopIndex
     });
