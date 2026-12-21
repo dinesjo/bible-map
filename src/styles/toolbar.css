@@ -206,7 +206,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     grid-template-rows: 44px;
     gap: 6px;
-    padding: 8px 12px;
+    padding: 8px max(12px, var(--safe-right)) 8px max(12px, var(--safe-left));
   }
   .brand-mark {
     display: none;

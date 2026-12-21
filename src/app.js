@@ -5,6 +5,7 @@ import { UpdateNotice } from "./components/update-notice";
 import { Filters, ActiveFilters } from "./components/filters";
 import { About } from "./components/about";
 import { detailTabs, PlacePanel } from "./components/reader";
+import { PlaceSheet } from "./components/place-sheet";
 import { PlaceIndex } from "./components/place-index";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
@@ -115,6 +116,7 @@ renderUpdateNotice({ onReload: reloadCurrentView });
 const updateJourneyMenu = mount("#routeMenu", JourneyMenu, getLocale);
 const updateFilters = mount(".filter-stack", Filters, getLocale);
 const updatePanel = mount("#detailCard", PlacePanel, getLocale);
+const updatePlaceSheet = mount("#placeSheet", PlaceSheet, getLocale);
 const updateList = mount("#placeList", PlaceList, getLocale);
 const updateIndex = mount("#mapFallback", PlaceIndex, getLocale);
 
@@ -182,7 +184,6 @@ const shareButton = document.getElementById("shareButton");
 const shareButtonText = document.getElementById("shareButtonText");
 const shareStatus = document.getElementById("shareStatus");
 const drawerScrim = document.getElementById("drawerScrim");
-const placeDetailScrim = document.getElementById("placeDetailScrim");
 const inspectorPanel = document.getElementById("inspectorPanel");
 const mobilePlaceSummary = document.getElementById("mobilePlaceSummary");
 const mobilePlaceSummaryTitle = document.getElementById("mobilePlaceSummaryTitle");
@@ -191,7 +192,6 @@ const mobilePlaceSummaryAction = document.getElementById("mobilePlaceSummaryActi
 const placesPanelAnchor = document.createComment("places-panel-anchor");
 const placesBackdropAnchor = document.createComment("places-backdrop-anchor");
 const inspectorPanelAnchor = document.createComment("inspector-panel-anchor");
-const placeDetailScrimAnchor = document.createComment("place-detail-scrim-anchor");
 const routeMenuAnchor = document.createComment("route-menu-anchor");
 const filterPanelAnchor = document.createComment("filter-panel-anchor");
 const aboutPanelAnchor = document.createComment("about-panel-anchor");
@@ -282,7 +282,6 @@ const dragExcludedSelector = [
 placesPanel.before(placesPanelAnchor);
 placesBackdrop.before(placesBackdropAnchor);
 inspectorPanel.before(inspectorPanelAnchor);
-placeDetailScrim.before(placeDetailScrimAnchor);
 routeMenu.before(routeMenuAnchor);
 filterPanel.before(filterPanelAnchor);
 aboutPanel.before(aboutPanelAnchor);
@@ -736,7 +735,6 @@ function releasePointer(element, pointerId) {
 
 function resetDetailScroll() {
   detailCard.scrollTop = 0;
-  syncDetailScrollState();
 }
 
 function detailScrollKey(placeId = detailPlaceId, tab = state.detailTab) {
@@ -745,48 +743,14 @@ function detailScrollKey(placeId = detailPlaceId, tab = state.detailTab) {
 
 function rememberDetailScroll(placeId = detailPlaceId, tab = state.detailTab) {
   const key = detailScrollKey(placeId, tab);
-  if (!key) return;
+  if (!key || !detailCard.clientHeight) return;
   detailScrollPositions.set(key, detailCard.scrollTop);
 }
 
-function restoreDetailScroll(placeId = detailPlaceId, tab = state.detailTab) {
-  const key = detailScrollKey(placeId, tab);
-  const savedScroll = key ? detailScrollPositions.get(key) : null;
-  if (!Number.isFinite(savedScroll)) return false;
-
-  requestAnimationFrame(() => {
-    const maxScroll = Math.max(0, detailCard.scrollHeight - detailCard.clientHeight);
-    detailCard.scrollTop = clamp(savedScroll, 0, maxScroll);
-    syncDetailScrollState();
-  });
-  return true;
-}
-
-function keepFocusedDetailControlVisible(control) {
-  const alignControl = () => {
-    if (!control.isConnected || document.activeElement !== control) return;
-    control.scrollIntoView({
-      block: "center",
-      inline: "nearest",
-      behavior: scrollBehavior()
-    });
-    syncDetailScrollState();
-  };
-
-  window.requestAnimationFrame(() => window.requestAnimationFrame(alignControl));
-  window.setTimeout(alignControl, 180);
-  window.setTimeout(alignControl, 360);
-}
-
-function handleDetailFocusIn(event) {
-  if (!isMobileLayout()) return;
-  const target = event.target;
-  if (!(target instanceof HTMLElement)) return;
-  if (!target.matches("input, textarea, select")) return;
-
-  if (openDrawer) closeDrawers();
-  if (state.placeSheet !== "full") setPlaceSheetState("full");
-  keepFocusedDetailControlVisible(target);
+function restoreDetailScroll() {
+  // Moving the reader between layouts resets scrollTop. Apply the saved
+  // offset only after the host is attached to its new container.
+  detailCard.scrollTop = detailScrollPositions.get(detailScrollKey()) || 0;
 }
 
 function syncScrollEdgeState(element) {
@@ -861,17 +825,6 @@ function bindScrollEdgeContainers(root = document, { revealActive = false } = {}
 
 function syncAllScrollEdgeStates() {
   document.querySelectorAll(".scroll-edge-container").forEach(syncScrollEdgeState);
-}
-
-function syncDetailScrollState() {
-  const maxScroll = Math.max(0, detailCard.scrollHeight - detailCard.clientHeight);
-  const canScroll = isMobileLayout() && state.placeSheet !== "peek" && maxScroll > SCROLL_EDGE_THRESHOLD;
-  const canScrollUp = canScroll && detailCard.scrollTop > SCROLL_EDGE_THRESHOLD;
-  const canScrollDown = canScroll && detailCard.scrollTop < maxScroll - SCROLL_EDGE_THRESHOLD;
-
-  inspectorPanel.classList.toggle("has-detail-scroll", canScroll);
-  inspectorPanel.classList.toggle("can-scroll-up", canScrollUp);
-  inspectorPanel.classList.toggle("can-scroll-down", canScrollDown);
 }
 
 function hasSelectedPlace() {
@@ -1223,7 +1176,6 @@ function restoreHistoryView({ frame = true } = {}) {
     restoreUrlStateFromLocation({ frame: false, syncUrl: false });
     if (kind === "details") {
       setPlaceSheetState("full", { animate: false });
-      requestAnimationFrame(() => mobilePlaceSummary.focus({ preventScroll: true }));
     } else if (kind === "route") openRouteMenu(true);
     else if (kind) {
       if (kind === "places" && typeof saved.bibleMapUi?.coordinateStack === "string") {
@@ -1406,45 +1358,23 @@ function syncOverlayHistory({ persistView = true } = {}) {
   }
 }
 
-function syncPlaceSheetSummaryState() {
-  if (!hasSelectedPlace()) {
-    mobilePlaceSummary.setAttribute("aria-expanded", "false");
-    mobilePlaceSummary.removeAttribute("aria-label");
-    mobilePlaceSummaryAction.textContent = t("Details", "Detaljer");
-    return;
-  }
-  const detailsOpen = isMobileLayout() && state.placeSheet === "full" && hasSelectedPlace();
-  mobilePlaceSummary.setAttribute("aria-expanded", String(detailsOpen));
-  mobilePlaceSummary.removeAttribute("aria-label");
-  mobilePlaceSummaryAction.textContent = detailsOpen ? t("Close", "Stäng") : t("Details", "Detaljer");
-}
-
 function syncPlaceDetailSurface() {
   const mobile = isMobileLayout();
   const hasPlace = hasSelectedPlace();
   const detailsOpen = mobile && hasPlace && state.placeSheet === "full";
 
   document.body.classList.toggle("has-mobile-place", mobile && hasPlace);
-  document.body.classList.toggle("place-details-open", detailsOpen);
   inspectorPanel.classList.toggle("has-place", hasPlace);
-  inspectorPanel.setAttribute("aria-hidden", String(mobile && !hasPlace));
-  inspectorPanel.toggleAttribute("inert", mobile && !hasPlace);
 
-  detailCard.setAttribute("aria-hidden", String(mobile && !detailsOpen));
-  detailCard.toggleAttribute("inert", mobile && !detailsOpen);
-  detailCard.hidden = mobile && !detailsOpen;
-
-  if (detailsOpen) {
-    inspectorPanel.setAttribute("role", "dialog");
-    inspectorPanel.setAttribute("aria-modal", "true");
-    inspectorPanel.setAttribute("aria-labelledby", "detailPlaceTitle");
-  } else {
-    inspectorPanel.removeAttribute("role");
-    inspectorPanel.removeAttribute("aria-modal");
-    inspectorPanel.removeAttribute("aria-labelledby");
-  }
-
-  placeDetailScrim.hidden = !detailsOpen;
+  mobilePlaceSummary.setAttribute("aria-expanded", String(detailsOpen));
+  mobilePlaceSummaryAction.textContent = t("Details", "Detaljer");
+  updatePlaceSheet(mobile && hasPlace ? {
+    open: detailsOpen,
+    reader: detailCard,
+    summary: mobilePlaceSummary,
+    onAttach: restoreDetailScroll,
+    onOpenChange: open => setPlaceSheetState(open ? "full" : "peek")
+  } : null);
   syncPlaceSummaryHeight();
   syncOverlayInert();
 }
@@ -1460,28 +1390,17 @@ function syncPlaceSummaryHeight() {
 function setPlaceSheetState(nextState, { updateMapPadding = true, animate = true, persistView = true } = {}) {
   if (!sheetStates.includes(nextState)) return;
   if (nextState === "full" && (!isMobileLayout() || !hasSelectedPlace())) nextState = "peek";
-  const previousState = state.placeSheet;
-  if (nextState === "peek") {
+  if (nextState === "peek" && state.placeSheet === "full") {
     rememberDetailScroll();
-    blurActiveMobileControlIn(inspectorPanel);
+    blurActiveMobileControlIn(detailCard);
   }
   state.placeSheet = nextState;
-  inspectorPanel.dataset.sheetState = nextState;
-  if (isMobileLayout() && previousState === "peek" && nextState === "full") restoreDetailScroll();
-  syncPlaceSheetSummaryState();
   syncPlaceDetailSurface();
 
   if (updateMapPadding && mapLoaded && map) {
     syncMapPadding(animate ? motionDuration(220) : 0);
   }
-  syncDetailScrollState();
-  requestAnimationFrame(syncDetailScrollState);
   syncOverlayHistory({ persistView });
-}
-
-function cyclePlaceSheetState() {
-  const nextState = state.placeSheet === "peek" ? "full" : "peek";
-  setPlaceSheetState(nextState);
 }
 
 function dismissPanelForKind(kind) {
@@ -1631,8 +1550,6 @@ function setDetailTab(tab, place, visiblePlaces) {
   // Each reader view starts at its beginning and keeps its own reading position.
   // Reusing the previous view's offset can skip the new view's controls entirely.
   detailCard.scrollTop = clamp(nextScrollTop, 0, Math.max(0, detailCard.scrollHeight - detailCard.clientHeight));
-  syncDetailScrollState();
-  requestAnimationFrame(syncDetailScrollState);
 
   requestUrlSync("replace");
   return true;
@@ -1792,9 +1709,7 @@ function selectPlaceFromList(id) {
   selectPlace(id, { focusMap: !sharedPointChoice, revealSheet: true });
   if (isMobileLayout()) {
     if (mapFallback.classList.contains("is-visible")) setPlaceSheetState("full");
-    requestAnimationFrame(() => {
-      mobilePlaceSummary.focus({ preventScroll: true });
-    });
+    else requestAnimationFrame(() => mobilePlaceSummary.focus({ preventScroll: true }));
   }
 }
 
@@ -1808,7 +1723,6 @@ function syncMobileOverlayPlacement() {
     if (drawerScrim.parentNode !== document.body) document.body.append(drawerScrim);
     if (filterPanel.parentNode !== document.body) document.body.append(filterPanel);
     if (aboutPanel.parentNode !== document.body) document.body.append(aboutPanel);
-    if (placeDetailScrim.parentNode !== document.body) document.body.append(placeDetailScrim);
     if (inspectorPanel.parentNode !== document.body) document.body.append(inspectorPanel);
     if (placesBackdrop.parentNode !== document.body) document.body.append(placesBackdrop);
     if (placesPanel.parentNode !== document.body) document.body.append(placesPanel);
@@ -1817,7 +1731,6 @@ function syncMobileOverlayPlacement() {
   }
 
   restoreAnchoredElement(inspectorPanel, inspectorPanelAnchor);
-  restoreAnchoredElement(placeDetailScrim, placeDetailScrimAnchor);
   restoreAnchoredElement(placesBackdrop, placesBackdropAnchor);
   const workspace = document.querySelector(".atlas-workspace");
   if (placesPanel.parentNode !== workspace) workspace.append(placesPanel);
@@ -2067,7 +1980,6 @@ function closeTopMobileOverlay({ fromHistory = false } = {}) {
 
     if (isMobileLayout() && state.placeSheet !== "peek") {
       setPlaceSheetState("peek");
-      requestAnimationFrame(() => mobilePlaceSummary.focus({ preventScroll: true }));
       return true;
     }
 
@@ -2124,8 +2036,8 @@ function handleViewportChange() {
   mobileLayoutActive = mobile;
   if (layoutChanged && state.selectedId) {
     renderDetails(placeById(state.selectedId), visiblePlacesCache);
+    if (!mobile) restoreDetailScroll();
   }
-  syncPlaceSheetSummaryState();
   syncPlaceDetailSurface();
   syncAllScrollEdgeStates();
 
@@ -2754,7 +2666,6 @@ function renderDetails(place, visiblePlaces) {
     onMap: fallback ? revealSearchResults : () => centerPlaceFromDetails(place.id)
   } });
   if (shouldResetScroll) resetDetailScroll();
-  requestAnimationFrame(syncDetailScrollState);
 }
 
 function placeListKeyFor(visiblePlaces) {
@@ -3483,10 +3394,7 @@ function renderPlaceIndex() {
     reset: () => resetSearchAndFilters({ fitMap: true }),
     select(id) {
       selectPlace(id);
-      if (isMobileLayout()) {
-        setPlaceSheetState("full");
-        mobilePlaceSummary.focus({ preventScroll: true });
-      }
+      if (isMobileLayout()) setPlaceSheetState("full");
     }
   });
 }
@@ -3530,7 +3438,7 @@ function configureMapAccessibility() {
     // input on the named map region with its documented, accessible controls.
     canvas.addEventListener("focus", () => {
       const overlay = openDrawer ? dismissPanelForKind(openDrawer)
-        : isMobileLayout() && state.placeSheet === "full" ? inspectorPanel : null;
+        : isMobileLayout() && state.placeSheet === "full" ? detailCard.closest(".place-sheet") : null;
       const target = overlay?.querySelector("button:not(:disabled), [tabindex='-1']") || mapStage;
       target.focus({ preventScroll: true });
     });
@@ -3679,7 +3587,6 @@ function trapOverlayFocus(event) {
   if (event.key !== "Tab") return false;
   const panel = openDrawer && (openDrawer !== "places" || isMobileLayout()) ? dismissPanelForKind(openDrawer)
     : !routeMenu.hidden && isMobileLayout() ? routeMenu
-    : isMobileLayout() && state.placeSheet === "full" ? inspectorPanel
     : null;
   if (!panel) return false;
   const focusable = [...panel.querySelectorAll(
@@ -3776,10 +3683,12 @@ function bindGlobalEvents() {
 
   mobilePlaceSummary.addEventListener("click", () => {
     if (!isMobileLayout() || mobilePlaceSummary.disabled) return;
-    cyclePlaceSheetState();
+    setPlaceSheetState("full");
   });
-  detailCard.addEventListener("focusin", handleDetailFocusIn);
-  detailCard.addEventListener("scroll", syncDetailScrollState, { passive: true });
+  // The phone media query hides the desktop reader before resize fires.
+  detailCard.addEventListener("scroll", () => {
+    if (!mobileLayoutActive) rememberDetailScroll();
+  }, { passive: true });
   document.addEventListener("pointermove", moveDismissDrag);
   document.addEventListener("pointerup", endDismissDrag);
   document.addEventListener("pointercancel", endDismissDrag);
@@ -3811,10 +3720,6 @@ function bindGlobalEvents() {
   aboutPanel.addEventListener("pointerdown", (event) => beginDismissDrag(event, "about"));
 
   drawerScrim.addEventListener("click", closeDrawers);
-  placeDetailScrim.addEventListener("click", () => {
-    setPlaceSheetState("peek");
-    requestAnimationFrame(() => mobilePlaceSummary.focus({ preventScroll: true }));
-  });
   routeMenuScrim.addEventListener("click", () => closeRouteMenu(true));
   routeMenu.addEventListener("pointerdown", (event) => beginDismissDrag(event, "route"));
   placesBackdrop.addEventListener("click", (event) => {
@@ -3853,7 +3758,8 @@ function bindGlobalEvents() {
   }, true);
 
   document.addEventListener("keydown", (event) => {
-    if (trapOverlayFocus(event)) return;
+    // Base UI handles Escape and Tab while the place drawer is open.
+    if (event.defaultPrevented || event.target.closest(".place-sheet") || trapOverlayFocus(event)) return;
     if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing
       && !openDrawer && routeMenu.hidden && !searchInput.closest("[inert]")
       && !event.target.closest("input, textarea, select, [contenteditable]")) {
@@ -3978,7 +3884,6 @@ function renderLoading() {
   mobilePlaceSummaryMeta.textContent = t("Preparing the OpenBible data snapshot.", "Förbereder data från OpenBible.");
   mobilePlaceSummaryAction.textContent = t("Loading", "Laddar");
   updatePanel({ loading: true, status: t("Loading places", "Laddar platser"), message: t("Preparing the atlas…", "Förbereder atlasen…") });
-  syncPlaceSheetSummaryState();
   syncPlaceDetailSurface();
 }
 
@@ -4013,7 +3918,6 @@ async function boot() {
     mobilePlaceSummaryAction.textContent = t("Unavailable", "Ej tillgänglig");
     updatePanel({ status: t("Data unavailable", "Data saknas"), message: t("The place data could not load. Check your connection and try again.", "Det gick inte att läsa in platserna. Kontrollera anslutningen och försök igen.") });
     setMapFallback(t("The OpenBible data snapshot could not load.", "Det gick inte att läsa in data från OpenBible."));
-    syncPlaceSheetSummaryState();
     syncPlaceDetailSurface();
     return;
   }

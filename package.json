@@ -20,6 +20,7 @@
     "test:ui:smoke": "playwright test --grep @smoke --max-failures=1"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/lora": "^5.3.1",
     "@radix-ui/react-slot": "^1.5.3",

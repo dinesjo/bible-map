@@ -1,0 +1,138 @@
+.place-sheet-grip {
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(44px, 48%);
+  cursor: grab;
+  touch-action: none;
+}
+.place-sheet-grip::before,
+.place-sheet-head::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: calc(50% - 19px);
+  width: 38px;
+  height: 5px;
+  border-radius: 5px;
+  background: #bec7c0;
+}
+.place-sheet-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  pointer-events: none;
+}
+.place-sheet-backdrop,
+.place-sheet-viewport {
+  position: fixed;
+  inset: 0;
+}
+.place-sheet-backdrop {
+  pointer-events: auto;
+  background: rgb(14 40 36 / 32%);
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity 260ms var(--ease);
+}
+.place-sheet-viewport {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding: max(12px, var(--safe-top)) max(8px, var(--safe-right))
+    calc(8px + var(--drawer-keyboard-inset, 0px)) max(8px, var(--safe-left));
+}
+.place-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 560px);
+  max-height: min(88dvh, 100%);
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--paper);
+  box-shadow: 0 12px 64px rgb(9 59 60 / 20%);
+  pointer-events: auto;
+  outline: none;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.place-sheet:is([data-starting-style], [data-ending-style]) {
+  transform: translateY(calc(100% + 16px));
+}
+.place-sheet-backdrop:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+:is(.place-sheet, .place-sheet-backdrop)[data-ending-style] {
+  transition-duration: calc(220ms * var(--drawer-swipe-strength, 1));
+}
+.place-sheet[data-ending-style] {
+  pointer-events: none;
+}
+:is(.place-sheet, .place-sheet-backdrop)[data-swiping] {
+  transition: none;
+}
+.place-sheet-head {
+  position: relative;
+  display: flex;
+  flex: none;
+  justify-content: end;
+  padding: 3px 8px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.place-sheet-head::before {
+  top: calc(50% - 2px);
+}
+.place-sheet-close.button {
+  outline-offset: -3px;
+  border-radius: 50%;
+  background: var(--paper-muted);
+  border: 6px solid var(--paper);
+}
+.place-sheet-close.button svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.25;
+}
+/* Filtering a long list down to one passage must not move the search field. */
+.place-sheet:has(.reference-controls) {
+  height: 100%;
+}
+.place-sheet .reference-book-select select {
+  height: 46px;
+}
+.place-sheet-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.place-sheet-body .detail-card {
+  flex: 1 1 auto;
+  height: auto;
+}
+.place-sheet .reader-footer {
+  padding-block: 12px calc(12px + max(0px, var(--safe-bottom) - 8px));
+}
+.place-sheet .reader-footer .button {
+  border-radius: 22px;
+}
+.place-sheet .reader > .place-identity:first-child {
+  padding-top: 0;
+}
+@media (max-height: 650px) {
+  .place-sheet {
+    max-height: 100%;
+  }
+  .place-sheet-head {
+    padding-block: 0;
+  }
+  .place-sheet .reader-footer {
+    padding-block: 6px max(6px, var(--safe-bottom));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .place-sheet,
+  .place-sheet-backdrop {
+    transition: none;
+  }
+}

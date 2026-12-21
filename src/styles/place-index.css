@@ -95,7 +95,9 @@
     padding-bottom: var(--safe-bottom);
   }
   .has-mobile-place .map-fallback {
-    padding-bottom: calc(28px + var(--place-peek-height, 80px));
+    padding-bottom: calc(
+      28px + var(--place-peek-height, 80px) + var(--safe-bottom)
+    );
   }
   .place-index {
     padding: 10px 16px;

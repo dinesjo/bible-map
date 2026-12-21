@@ -102,7 +102,7 @@ test("A narrow phone skips hidden checks and shows the prompt above the place sh
   await page.locator("#zoomHome").click({ trial: true });
   await page.locator("#mobilePlaceSummary").click();
   await expect(notice).toBeHidden();
-  await page.locator("#mobilePlaceSummary").click();
+  await page.getByRole("button", { name: "Stäng detaljer" }).click();
   await notice.getByRole("button", { name: "Senare" }).click();
   await expect(notice).toBeHidden();
 });
