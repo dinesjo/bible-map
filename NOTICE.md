@@ -62,7 +62,7 @@ The interface self-hosts variable Lora and DM Sans from Fontsource under the SIL
 
 ## Artwork
 
-The Jerusalem panorama is an AI-generated decorative illustration of the modern skyline. It is independent of the OpenBible data and provides no evidence for historical locations.
+The Jerusalem panorama interprets the modern skyline. The landscapes for [Abraham’s migration](./docs/abraham-illustrations.md) and [Exodus and wilderness](./docs/exodus-illustrations.md) draw on biblical descriptions, regional geography and archaeological comparisons. These AI-generated illustrations are separate from the imported OpenBible data. They provide no evidence for historical events, dates or locations. The linked artwork notes document sources and artistic choices.
 
 ## Editorial notes and passage links
 

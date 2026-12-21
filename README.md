@@ -18,13 +18,19 @@ After a data update, review new references against the [SFB15 text and notes](ht
 
 ## Guides and geography
 
-The [journey audit](./docs/journey-audit.md) records the source comparisons, selections and uncertainties for all 52 places used by the guides. Each stop explains its own episode. The 81 passage links include 47 longer readings with independent ESV and SFB15 end verses. Only itineraries draw lines. These are schematic and break at filtered stops. Themed guides such as Jesus i Galileen give a reading order. Both kinds are selective. Existing route IDs remain stable. Older Galilee links with Bethany or Jerusalem open the corresponding stop in Toward Jerusalem.
+The [journey audit](./docs/journey-audit.md) records the source comparisons, selections and uncertainties for all 52 places used by the guides. Each stop explains its own episode. The 86 passage links include 57 longer readings with independent ESV and SFB15 end verses. Only itineraries draw lines. These are schematic and break at filtered stops. Themed guides such as Jesus i Galileen give a reading order. Both kinds are selective. Existing route IDs remain stable. Older Galilee links with Bethany or Jerusalem open the corresponding stop in Toward Jerusalem.
 
 The Swedish-first [review table](./docs/guide-review.tsv) fixes each stop’s order, bilingual labels and passages, ancient ID, coordinates, point role, top two modern IDs and scores. The importer leaves it untouched. When tests report a difference, review the passages and the source locations before editing the affected rows. Each guide place with competing identifications needs a bilingual source note.
 
 Open **Visa förslag** or **View proposals** to compare a leading location (A) with an imported alternative (B), for example [Kana](http://localhost:5173/?lang=sv&place=a031bda&tab=evidence&compare=ma43757). The URL parameter `compare` takes a modern OpenBible ID belonging to the selected place. The dataset includes up to three alternatives per place. Coincident points share a location and cannot be compared visually.
 
 Where available, a selected feature displays its course or extent. [Nilen](http://localhost:5173/?lang=sv&place=a012705) opens on Egypt. The full mapped course extends from Khartoum to the Rosetta mouth. The marker retains the source coordinate. Map notes distinguish modern geography, approximate extents and uncertain regional estimates.
+
+### Illustrated places
+
+[Abraham’s migration](http://localhost:5173/?lang=en&route=abraham_route&place=a6cf75c) and [Exodus and wilderness](http://localhost:5173/?lang=en&route=exodus_route&place=a079b21) have AI-generated landscapes at every stop. Open [Abrahams vandring](http://localhost:5173/?lang=sv&route=abraham_route&place=a6cf75c) or [Uttåget och ökenvandringen](http://localhost:5173/?lang=sv&route=exodus_route&place=a079b21) in Swedish. Select an illustration to read its source and see which details are conjectural. The pictures also appear on individual place pages and stay visible when viewing proposals. Other guides can visit the same place in a different period, so they omit these scenes. Jerusalem has a separate, modern view outside guides.
+
+`src/data/place-illustrations.js` pairs ancient IDs with local WebP assets and bilingual captions, descriptions and notes. Vite fingerprints the files. The browser requests the selected image only. Sources, limitations and prompts are recorded for [Abraham’s eight landscapes](./docs/abraham-illustrations.md) and [the nine Exodus landscapes](./docs/exodus-illustrations.md).
 
 ## Development
 

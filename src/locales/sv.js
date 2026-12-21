@@ -21,7 +21,7 @@ export const placesSv = {
     summary: "I Refidim saknade folket vatten att dricka. Här blev israeliterna också anfallna av Amalek."
   },
   ac2cef0: { ...additionalPlacesSv.ac2cef0,
-    summary: "Fjärde Moseboken förlägger Kadesh till öknen Zin. Här dog Mirjam och här begravdes hon."
+    summary: "I 4 Mos 13 ligger Kadesh i öknen Paran när spejarna återvänder. I 4 Mos 20 nämns öknen Zin i berättelsen om hur Mirjam dog och begravdes i Kadesh."
   },
   ab94aea: { ...additionalPlacesSv.ab94aea,
     summary: "Vid Gilgal nära Jeriko slog israeliterna läger efter övergången av Jordan. Josua reste tolv stenar från floden som ett minnesmärke."

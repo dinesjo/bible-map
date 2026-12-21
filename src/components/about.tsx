@@ -152,8 +152,8 @@ export function About({ source }: { source: Source }) {
         </p>
         <p>
           {t(
-            "The AI-generated illustration of Jerusalem shows the modern skyline.",
-            "Den AI-genererade bilden av Jerusalem visar stadens silhuett i dag.",
+            "The AI illustrations imagine landscapes from Abraham’s journey and the Exodus. Jerusalem shows a modern skyline. Select an image to learn which details are based on sources and which are imagined.",
+            "AI-bilderna visar tänkbara landskap längs Abrahams vandring och israeliternas väg ut ur Egypten. Jerusalem visas med dagens stadssilhuett. Välj en bild för att se vilka detaljer som har stöd i källor och vilka som är fria tolkningar.",
           )}
         </p>
       </section>

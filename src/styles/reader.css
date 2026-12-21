@@ -28,12 +28,47 @@
 .empty-reader {
   padding: var(--gutter);
 }
-.place-illustration {
+.place-illustration summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  list-style: none;
+}
+.place-illustration summary:hover {
+  color: var(--copper);
+}
+.place-illustration img {
+  grid-column: 1 / -1;
   display: block;
   width: calc(100% + 2 * var(--gutter));
   margin-inline: calc(-1 * var(--gutter));
-  height: min(38cqw, 20svh);
+  height: min(33.33cqw, 18svh);
   object-fit: cover;
+}
+.place-illustration summary span {
+  padding-block: 8px;
+}
+.place-illustration p {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.place-illustration + .place-identity {
+  padding-top: 10px;
+}
+.illustrated-journey > .place-identity {
+  padding-bottom: 0;
+}
+.illustrated-journey .journey-reader {
+  margin-block: 14px 18px;
+}
+.reader-more > .place-identity {
+  padding: 16px 0 0;
 }
 .place-identity {
   padding: 22px 0 18px;
@@ -170,7 +205,7 @@
   }
 }
 @media (max-height: 700px) {
-  .place-illustration {
+  .place-illustration img {
     height: 15svh;
   }
   .place-identity {

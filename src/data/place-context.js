@@ -23,8 +23,8 @@ export const placeContext = {
     references: ["Ex 17:1", "Ex 17:8"]
   },
   ac2cef0: {
-    summary: "Numbers places Kadesh in the wilderness of Zin. Miriam died and was buried there.",
-    references: ["Num 20:1", "Num 33:36"]
+    summary: "Numbers 13 places Kadesh in the wilderness of Paran when the scouts report back. Numbers 20 names the wilderness of Zin when it tells of Miriam’s death and burial at Kadesh.",
+    references: ["Num 13:26", "Num 20:1", "Num 33:36"]
   },
   ab94aea: {
     summary: "Joshua describes Israel’s camp at Gilgal near Jericho, where twelve stones marked the crossing of the Jordan.",

@@ -194,6 +194,17 @@ Same method, date, sources and licenses as [above](#coordinate-review). Distance
 
 All 17 guide places with more than one candidate in the snapshot have [bilingual identification notes and sources](../src/data/identification-notes.js). The visual comparison uses up to three imported alternatives for a place. A link leads to the full OpenBible listing. The location scores come from the pinned export and can differ from what a live source currently displays.
 
+## Exodus reading review, 21 December 2026
+
+The [nine stops](./guide-review.tsv) retain their order and ancient IDs. This is a selection of episodes from the departure to the capture of Jericho. The line skips camps and shows no surveyed crossing point. See the [landscape sources](./exodus-illustrations.md) for what each image can support.
+
+- [Numbers 33](https://www.esv.org/Numbers+33/) orders Rameses, Succoth, Rephidim, the wilderness of Sinai and Kadesh. The reading at Succoth continues through Etham, the sea crossing, Marah and Elim. Compare [Exodus 14](https://www.esv.org/Exodus+14/) for the crossing itself. The guide makes no claim about the body of water’s modern boundaries.
+- [Exodus 17](https://ebible.org/swef/EXO17.htm) distinguishes the camp at Rephidim from the rock at Horeb. In [Exodus 19](https://www.esv.org/Exodus+19/) the camp faces the mountain before the smoke and the summons to the summit. The giving of the two tablets in [Exodus 31:18](https://www.esv.org/verses/Ex%2031%3A18/) comes later. Two adjacent stops share the map coordinate, with separate readings and images.
+- Kadesh appears in two narrative settings. The scouts report in Paran in [4 Mos 13:27–34 SFB15](https://www.biblegateway.com/passage/?search=4%20Moseboken%2013%3A27-34&version=SFB15) and [Numbers 13:26–33 ESV](https://www.biblegateway.com/passage/?search=Numbers%2013%3A26-33&version=ESV). [Numbers 20:1–13](https://www.esv.org/Numbers+20/) places Miriam’s death and the water episode in Zin. Here the command was to speak to the rock. The guide groups these accounts at the atlas’s single Kadesh record without inferring an exact campsite or number of visits.
+- Numbers 33:36–49 traces the intervening stages via Mount Hor to the plains of Moab. [Deuteronomy 34](https://ebible.org/swef/DEU34.htm) connects Mount Nebo and Pisgah, records Moses’ death in Moab and describes Israel following Joshua. [Joshua 4–5](https://www.esv.org/Joshua+4/) puts the memorial at Gilgal after the Jordan crossing, then the Passover. The Jericho stop concerns [Joshua 6](https://www.esv.org/Joshua+6/), after the earlier visit by the spies.
+
+The guide now has 17 readings. All 34 generated Bible Gateway URLs returned the requested edition and the correct first and last verse identifiers. The atlas now has 86 guide readings, 57 of them ranges. The counts in the earlier review describe that revision.
+
 ## How to maintain the review
 
 1. **Define scope before counting stops.** Name the passages, traveler and start and end episodes. For a complete list, account for every place in that range, recording omissions, unknown sites and return visits. For highlights, name the selection principle. For a collection, drop the travel line.
