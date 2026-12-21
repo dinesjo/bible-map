@@ -1,6 +1,7 @@
 import { PlaceList } from "./components/place-list";
 import { mount } from "./components/mount";
 import { Toolbar, JourneyMenu } from "./components/toolbar";
+import { UpdateNotice } from "./components/update-notice";
 import { Filters, ActiveFilters } from "./components/filters";
 import { About } from "./components/about";
 import { detailTabs, PlacePanel } from "./components/reader";
@@ -109,6 +110,8 @@ const scrollEdgeConfigs = [
 
 const updateToolbar = mount(".atlas-bar", Toolbar, getLocale);
 updateToolbar({ onLanguage: changeLanguage });
+const renderUpdateNotice = mount("#appUpdate", UpdateNotice, getLocale);
+renderUpdateNotice({ onReload: reloadCurrentView });
 const updateJourneyMenu = mount("#routeMenu", JourneyMenu, getLocale);
 const updateFilters = mount(".filter-stack", Filters, getLocale);
 const updatePanel = mount("#detailCard", PlacePanel, getLocale);
@@ -965,6 +968,7 @@ function applyLanguage(language) {
   storyRoutes = localizeRoutes(englishRoutes, locale.language);
   updateShell(locale);
   updateToolbar({ onLanguage: changeLanguage });
+  renderUpdateNotice({ onReload: reloadCurrentView });
   preparePlaces(allPlaces);
   localizeAttribution();
   renderAbout();
@@ -1270,21 +1274,30 @@ function showShareFeedback(message, copied) {
   }, 2200);
 }
 
+function saveCurrentView() {
+  if (mapLoaded && map) {
+    if (map.isMoving() && mapFrameIntent) syncMapPadding(0);
+    map.stop();
+  }
+  mapFrameIntent = null;
+  const camera = currentMapCamera();
+  if (camera) {
+    cameraState = camera;
+    cameraUrlActive = true;
+  }
+  if (state.selectedId) selectedPlaceUrlActive = true;
+  requestUrlSync("replace");
+}
+
+function reloadCurrentView() {
+  saveCurrentView();
+  window.location.reload();
+}
+
 async function copyCurrentViewLink() {
   try {
-    if (mapLoaded && map) {
-      if (map.isMoving() && mapFrameIntent) syncMapPadding(0);
-      map.stop();
-    }
-    mapFrameIntent = null;
-    const camera = currentMapCamera();
-    if (camera) {
-      cameraState = camera;
-      cameraUrlActive = true;
-    }
-    if (state.selectedId) selectedPlaceUrlActive = true;
     // The address bar remains a complete fallback if clipboard access fails.
-    requestUrlSync("replace");
+    saveCurrentView();
     await writeClipboardText(urlForCurrentState({ clean: true, includeImplicitPlace: true }).href);
     showShareFeedback(t("Link copied to clipboard.", "Länken har kopierats."), true);
   } catch {

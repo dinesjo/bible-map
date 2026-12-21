@@ -1,0 +1,90 @@
+.update-notice {
+  position: absolute;
+  z-index: 26;
+  inset-inline: 12px 76px;
+  bottom: calc(108px + var(--safe-bottom));
+  width: fit-content;
+  max-width: calc(100% - 88px);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.update-notice strong {
+  margin-right: 8px;
+  font-weight: 650;
+}
+.update-notice .button {
+  min-height: 44px;
+  flex: none;
+}
+[inert] #appUpdate,
+.map-stage:has(.map-legend[open]) #appUpdate,
+.places-open #appUpdate {
+  display: none;
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  .has-mobile-place .update-notice {
+    bottom: calc(var(--place-peek-height, 80px) + 120px + var(--safe-bottom));
+  }
+}
+@container (min-width: 660px) {
+  .update-notice {
+    left: 230px;
+    bottom: 54px;
+    max-width: calc(100% - 306px);
+    margin-right: 0;
+  }
+}
+@container (max-width: 440px) {
+  .update-notice {
+    padding-inline: 12px 6px;
+  }
+  .update-notice .button {
+    padding-inline: 8px;
+  }
+}
+@media (max-height: 650px) and (max-width: 760px) {
+  .update-notice {
+    bottom: calc(46px + var(--safe-bottom));
+  }
+  .has-mobile-place .update-notice {
+    bottom: calc(var(--place-peek-height, 80px) + 58px + var(--safe-bottom));
+  }
+}
+@media (max-height: 550px) and (max-width: 499px) {
+  .update-notice {
+    inset-inline: 12px;
+    max-width: calc(100% - 24px);
+  }
+}
+@media (max-height: 500px) and (min-width: 500px) {
+  .update-notice,
+  .has-mobile-place .update-notice {
+    left: 12px;
+    right: calc(var(--landscape-controls) + 24px);
+    max-width: calc(100% - var(--landscape-controls) - 36px);
+    bottom: 94px;
+  }
+}
+@media (max-width: 360px),
+  (max-height: 500px) and (min-width: 500px) and (max-width: 640px) {
+  .update-notice {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 8px;
+  }
+  .update-notice strong {
+    width: 100%;
+    margin: 0;
+    text-align: center;
+  }
+}

@@ -100,6 +100,10 @@ SHARP_MODULE=/tmp/bible-map-artwork/node_modules/sharp node scripts/generate-ico
 
 The `Dockerfile` runs `npm run check` in a Node 22 build stage and serves `dist/` with Nginx. `nginx/default.conf` gzips data, scripts and styles, caches fingerprinted `/assets/` files for a year, and revalidates every other file on each visit.
 
+Vite fingerprints the complete production build, including the atlas data, and writes the same version to `index.html` and `/version.json`. Deploy the two together. The installed app and browser tabs check this small file every five minutes while visible and online, when returning to the foreground and on reconnect. Development builds skip these checks.
+
+When the version changes, **Update** checks the connection again, saves the current view in the URL and browser history, then reloads the page. **Later** hides the prompt for that version in the current tab. The app never reloads automatically for an update. It uses no service worker or offline cache.
+
 ```sh
 docker build -t ghcr.io/dinesjo/bible-map:latest .
 docker run --rm -p 8080:80 ghcr.io/dinesjo/bible-map:latest
