@@ -9,13 +9,13 @@ import {
   List,
   MapPin,
 } from "lucide-react";
-import { Disclosure, DisclosureScope } from "./ui/disclosure";
+import { Details, Disclosure, DisclosureScope } from "./ui/disclosure";
+import { External } from "./ui/external-link";
 import { Reveal } from "./ui/reveal";
 import { Button } from "./ui/button";
 import { Evidence, Confidence, type EvidenceProps } from "./evidence";
 import { Passages, References, type ReferencesProps } from "./references";
-import { useRef, type ComponentProps } from "react";
-import jerusalem from "../assets/jerusalem.webp";
+import { useRef, useState, type ComponentProps } from "react";
 
 // Keep the original URL values for shared reader links.
 export const detailTabs = ["overview", "references", "evidence"] as const;
@@ -40,7 +40,14 @@ type ReaderProps = {
   };
   tab: ViewName;
   onTab: (value: ViewName) => void;
-  illustration: boolean;
+  illustration?: {
+    src: string;
+    title: string;
+    alt: string;
+    note: string;
+    source?: string;
+    url?: string;
+  };
   context?: string;
   contextLanguage?: string;
   passages: ComponentProps<typeof Passages>["items"];
@@ -269,6 +276,41 @@ function Navigation({
     </footer>
   );
 }
+function Illustration({
+  scene,
+}: {
+  scene: NonNullable<ReaderProps["illustration"]>;
+}) {
+  const { t } = useLocale();
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <Details memoryKey="illustration" className="place-illustration">
+      <summary>
+        <img
+          src={scene.src}
+          alt={scene.alt}
+          width="1080"
+          height="360"
+          onError={() => setFailed(true)}
+        />
+        <span>
+          {scene.title} · {t("AI illustration", "AI-illustration")}
+        </span>
+        <ChevronDown className="disclosure-icon" aria-hidden="true" />
+      </summary>
+      <p>
+        {scene.note}{" "}
+        {scene.url && (
+          <External inline href={scene.url}>
+            {scene.source}
+          </External>
+        )}
+      </p>
+    </Details>
+  );
+}
+
 export function Reader(props: ReaderProps) {
   const { t, count } = useLocale();
   const { tab, place: p, journey, illustration, references: r } = props;
@@ -276,6 +318,16 @@ export function Reader(props: ReaderProps) {
   const back = useRef<HTMLButtonElement>(null);
   const references = useRef<HTMLButtonElement>(null);
   const location = useRef<HTMLButtonElement>(null);
+  const storyFirst = journey && illustration && tab === "overview";
+  const confidence = tab !== "references" && (
+    <Confidence
+      data={props.evidence}
+      placeName={p.name}
+      showProposals={
+        tab === "overview" ? () => openView("evidence") : undefined
+      }
+    />
+  );
 
   // The controller commits synchronously and restores each view's scroll.
   function openView(value: ViewName) {
@@ -293,58 +345,45 @@ export function Reader(props: ReaderProps) {
   }
   return (
     <>
-      <div className="reader">
-        {tab !== "overview" && (
-          <div className="reader-back">
-            <Button
-              ref={back}
-              variant="link"
-              onClick={() => openView("overview")}
-            >
-              <ArrowLeft /> {t("Back to overview", "Tillbaka till översikten")}
-            </Button>
-          </div>
-        )}
-        {illustration && tab === "overview" && !journey && (
-          <img
-            className="place-illustration"
-            src={jerusalem}
-            alt=""
-            width="1200"
-            height="400"
-          />
-        )}
-        <div className="place-identity">
-          <div className="place-eyebrow">
-            <MapPin size={17} />
-            {journey && (
-              <>
-                {t("Stop", "Stopp")} {journey.position} ·{" "}
-              </>
-            )}
-            {p.type} · {p.testaments}
-          </div>
-          <h2
-            ref={title}
-            className="detail-title"
-            id="detailPlaceTitle"
-            tabIndex={-1}
-          >
-            {p.name}
-          </h2>
-          {p.variant && <span className="detail-variant">{p.variant}</span>}
-          {tab !== "references" && (
-            <Confidence
-              data={props.evidence}
-              placeName={p.name}
-              showProposals={
-                tab === "overview" ? () => openView("evidence") : undefined
-              }
-            />
+      <DisclosureScope key={p.id}>
+        <div className={storyFirst ? "reader illustrated-journey" : "reader"}>
+          {tab !== "overview" && (
+            <div className="reader-back">
+              <Button
+                ref={back}
+                variant="link"
+                onClick={() => openView("overview")}
+              >
+                <ArrowLeft />{" "}
+                {t("Back to overview", "Tillbaka till översikten")}
+              </Button>
+            </div>
           )}
-        </div>
-        {journey && <Guide journey={journey} place={p} onPlace={openPlace} />}
-        <DisclosureScope key={p.id}>
+          {illustration && tab !== "references" && (
+            <Illustration scene={illustration} />
+          )}
+          <div className="place-identity">
+            <div className="place-eyebrow">
+              <MapPin size={17} />
+              {journey && (
+                <>
+                  {t("Stop", "Stopp")} {journey.position} ·{" "}
+                </>
+              )}
+              {p.type} · {p.testaments}
+            </div>
+            <h2
+              ref={title}
+              className="detail-title"
+              id="detailPlaceTitle"
+              tabIndex={-1}
+            >
+              {p.name}
+            </h2>
+            {p.variant && <span className="detail-variant">{p.variant}</span>}
+            {!storyFirst && confidence}
+          </div>
+          {journey && <Guide journey={journey} place={p} onPlace={openPlace} />}
           <Reveal key={tab}>
             {tab === "overview" ? (
               <>
@@ -381,6 +420,9 @@ export function Reader(props: ReaderProps) {
                   )}
                 </section>
                 <div className="reader-more">
+                  {storyFirst && (
+                    <div className="place-identity">{confidence}</div>
+                  )}
                   <Button
                     ref={location}
                     variant="link"
@@ -397,8 +439,8 @@ export function Reader(props: ReaderProps) {
               <Evidence data={props.evidence} />
             )}
           </Reveal>
-        </DisclosureScope>
-      </div>
+        </div>
+      </DisclosureScope>
       <Navigation {...props} onPlace={openPlace} />
     </>
   );

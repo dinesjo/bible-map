@@ -8,6 +8,36 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [1280, 390]) {
+  test(`Ur keeps its landscape when opening and sharing proposals at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/?lang=sv&route=abraham_route&place=a6cf75c");
+    const showReader = async () => {
+      if (width === 390) await page.locator("#mobilePlaceSummary").click();
+    };
+    await expect(page.locator("#mapViewSwitcher")).toBeEnabled();
+    await showReader();
+    const image = page.locator(".place-illustration img");
+    await expect(image).toBeInViewport();
+    const src = await image.getAttribute("src");
+    await page.getByRole("button", { name: "Visa förslag" }).click();
+    await expect(page).toHaveURL(/tab=evidence/);
+    await expect(image).toBeInViewport();
+    await expect(image).toHaveAttribute("src", src!);
+    await page
+      .getByRole("button", { name: /Jämför på kartan/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/compare=/);
+    await expect(page).toHaveURL(/route=abraham_route/);
+    await page.reload();
+    await showReader();
+    await expect(page.locator(".comparison-key")).toBeVisible();
+    await expect(image).toHaveAttribute("src", src!);
+    await expect(image).toBeInViewport();
+  });
+
   test(`Cana proposals survive sharing and clear on exit at ${width}px`, async ({
     page,
   }) => {

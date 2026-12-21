@@ -298,8 +298,8 @@ test("every stop opens its own readings in both editions without changing atlas 
       assert.ok(source.every(ref => !ref.readingEnds));
     }
   }
-  assert.equal(readings, 81);
-  assert.equal(extended, 47);
+  assert.equal(readings, 86);
+  assert.equal(extended, 57);
 });
 
 test("extended passages can differ at both ends between SFB15 and ESV", () => {

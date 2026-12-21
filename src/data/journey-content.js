@@ -87,87 +87,91 @@ export const journeyContent = {
     kind: "journey",
     title: { sv: "Uttåget och ökenvandringen", en: "Exodus and wilderness" },
     description: {
-      sv: "Följ israeliterna från Egypten genom öknen med Mose och sedan över Jordan med Josua. Här visas några av platserna längs vägen. Flera av dem är svåra att lokalisera.",
-      en: "Follow the Israelites out of Egypt and through the wilderness with Moses, then across the Jordan with Joshua. These are selected stages, several of them difficult to locate."
+      sv: "Följ israeliterna från Egypten till Sinai och vidare till Moab med Mose. Med Josua går de över Jordan till Gilgal och Jeriko. Guiden visar ett urval av platserna. I 4 Mos 33 finns en längre lista över lägerplatserna.",
+      en: "Follow the Israelites with Moses from Egypt to Sinai and on to Moab. With Joshua they cross the Jordan to Gilgal and Jericho. This guide selects a few stages. Numbers 33 gives a longer list of camps."
     },
     stops: [
       {
         id: "a079b21",
         text: {
-          sv: "Dagen efter påskhögtiden bröt israeliterna upp från Raamses. Här börjar listan över deras vandringar i Fjärde Moseboken.",
-          en: "The Israelites left Rameses the day after the Passover. The list of stages in Numbers begins here."
+          sv: "Dagen efter påskhögtiden bröt israeliterna upp från Raamses och gav sig av mot Suckot. De hade tvingats lämna Egypten så hastigt att degen inte hunnit jäsa.",
+          en: "The day after the Passover, the Israelites left Rameses for Succoth. They had been driven out of Egypt so quickly that their dough had no time to rise."
         },
-        references: ["Num 33:3", "Ex 12:37"]
+        references: ["Ex 12:37", "Num 33:3"],
+        ranges: { "Ex 12:37": [39, 39] }
       },
       {
         id: "aa28709",
         text: {
-          sv: "Israeliterna slog läger i Suckot. När de bröt upp igen drog de vidare till Etam vid öknens kant.",
-          en: "The Israelites camped at Succoth. When they broke camp, they continued to Etham on the edge of the wilderness."
+          sv: "Från lägret i Suckot fortsatte folket till Etam vid öknens kant. Herren ledde dem i en molnpelare på dagen och en eldpelare på natten. Senare gick de genom havet och kom via Mara till Elim.",
+          en: "From their camp at Succoth the people went to Etham at the edge of the wilderness. The Lord led them by a pillar of cloud by day and fire by night. Later they passed through the sea and traveled by way of Marah to Elim."
         },
-        references: ["Num 33:5"],
-        ranges: { "Num 33:5": [6, 6] }
+        references: ["Ex 13:20", "Num 33:5"],
+        ranges: { "Ex 13:20": [22, 22], "Num 33:5": [9, 9] }
       },
       {
         id: "a05ebb7",
         text: {
-          sv: "Efter flera lägerbyten kom folket till Refidim. Där saknade de vatten att dricka. Från Refidim fortsatte de till Sinai öken.",
-          en: "Several camps later the people reached Rephidim, where they had no water to drink. From there they continued to the wilderness of Sinai."
+          sv: "Efter flera lägerbyten kom folket till Refidim. Där fanns inget vatten att dricka. På Herrens befallning slog Mose med sin stav på klippan vid Horeb så att vatten kom fram. I Refidim ledde Josua sedan striden mot Amalek.",
+          en: "Several camps later the people reached Rephidim and found no drinking water. At the Lord’s command Moses struck the rock at Horeb with his staff, and water came out. Joshua then led the fight against Amalek at Rephidim."
         },
-        references: ["Num 33:14"],
-        ranges: { "Num 33:14": [15, 15] }
+        references: ["Ex 17:1", "Num 33:14"],
+        ranges: { "Ex 17:1": [13, 13], "Num 33:14": [15, 15] }
       },
       {
         id: "ae50cf1",
         text: {
-          sv: "När den tredje månaden efter uttåget ur Egypten började kom israeliterna till Sinai öken. De slog läger mitt emot berget.",
-          en: "At the start of the third month after leaving Egypt, the Israelites reached the wilderness of Sinai and camped facing the mountain."
+          sv: "Från Refidim kom israeliterna till Sinai öken när den tredje månaden efter uttåget började. De slog läger mitt emot berget. Mose gick upp till Gud och fick ett budskap till folket om förbundet.",
+          en: "At the start of the third month after leaving Egypt, the Israelites came from Rephidim to the wilderness of Sinai. They camped facing the mountain. Moses went up to God and received a message for the people about the covenant."
         },
         references: ["Ex 19:1"],
-        ranges: { "Ex 19:1": [2, 2] }
+        ranges: { "Ex 19:1": [6, 6] }
       },
       {
         id: "abfba2a",
         text: {
-          sv: "Enligt Andra Moseboken steg Herren ner på Sinai berg. När Herren kallade på Mose gick han upp till toppen.",
-          en: "Exodus describes the Lord descending on Mount Sinai. When the Lord called to Moses, he climbed to the summit."
+          sv: "Andra Moseboken berättar att berget täcktes av rök när Herren steg ner i eld. Han kallade Mose upp till toppen. Längre fram berättas hur Gud gav Mose två stentavlor på Sinai berg.",
+          en: "Exodus describes smoke covering the mountain as the Lord descended in fire. He called Moses up to the summit. Later in the account, God gave Moses two stone tablets on Mount Sinai."
         },
-        references: ["Ex 19:20"]
+        references: ["Ex 19:18", "Ex 31:18"],
+        ranges: { "Ex 19:18": [20, 20] }
       },
       {
         id: "ac2cef0",
         name: { sv: "Kadesh", en: "Kadesh" },
         text: {
-          sv: "I öknen Zin stannade folket i Kadesh. Här dog Mirjam och här begravdes hon.",
-          en: "In the wilderness of Zin the people stayed at Kadesh. Miriam died there and was buried there."
+          sv: "I Kadesh i öknen Paran berättade spejarna vad de sett i Kanaan. Senare nämns Kadesh i öknen Zin. Där dog Mirjam. Vid Meribas vatten slog Mose två gånger på klippan trots att Herren hade sagt åt honom och Aron att tala till den.",
+          en: "At Kadesh in the wilderness of Paran the scouts reported what they had seen in Canaan. Later, Numbers places Kadesh in the wilderness of Zin. Miriam died there. At the waters of Meribah, Moses struck the rock twice, though the Lord had told him and Aaron to speak to it."
         },
-        references: ["Num 20:1", "Num 33:36"]
+        references: ["Num 13:26", "Num 20:1", "Num 33:36"],
+        ranges: { "Num 13:26": [33, 34], "Num 20:1": [13, 13], "Num 33:36": [49, 49] }
       },
       {
         id: "afd9259",
         text: {
-          sv: "Från toppen av Pisga fick Mose se landet som Herren hade lovat åt Abraham, Isak och Jakob. Mose dog sedan i Moab.",
-          en: "From the top of Pisgah, Moses saw the land the Lord had promised to Abraham, Isaac and Jacob. Moses then died in Moab."
+          sv: "Från Moabs hedar gick Mose upp på berget Nebo, till toppen av Pisga mitt emot Jeriko. Herren visade honom landet som han hade lovat Abraham, Isak och Jakob. Mose dog i Moab utan att gå över Jordan. Josua tog över som ledare.",
+          en: "Moses climbed from the plains of Moab to Mount Nebo, to the top of Pisgah opposite Jericho. The Lord showed him the land promised to Abraham, Isaac and Jacob. Moses died in Moab without crossing the Jordan. Joshua took over as leader."
         },
         references: ["Deut 34:1"],
-        ranges: { "Deut 34:1": [5, 5] }
+        ranges: { "Deut 34:1": [9, 9] }
       },
       {
         id: "ab94aea",
         text: {
-          sv: "Med Josua som ledare gick israeliterna över Jordan och slog läger i Gilgal. Där reste Josua tolv stenar som folket hade tagit ur floden.",
-          en: "Under Joshua the Israelites crossed the Jordan and camped at Gilgal. Joshua set up twelve stones there that the people had taken from the river."
+          sv: "Under Josuas ledning gick israeliterna över Jordan på torr mark och slog läger i Gilgal öster om Jeriko. Där ställde Josua upp tolv stenar från floden till minne av övergången. Här firade folket påsk och började äta av landets skörd.",
+          en: "Under Joshua the Israelites crossed the Jordan on dry ground and camped at Gilgal east of Jericho. Joshua set up twelve stones from the river to commemorate the crossing. Here the people kept the Passover and began to eat the produce of the land."
         },
-        references: ["Josh 4:19"],
-        ranges: { "Josh 4:19": [20, 20] }
+        references: ["Josh 4:19", "Josh 5:10"],
+        ranges: { "Josh 4:19": [24, 24], "Josh 5:10": [12, 12] }
       },
       {
         id: "a231f80",
         text: {
-          sv: "Josuas bok berättar hur Jerikos murar föll när basunerna ljöd och folket höjde sitt härskri. Sedan intog israeliterna staden.",
-          en: "Joshua recounts how Jericho’s walls fell as the trumpets sounded and the people shouted. The Israelites then took the city."
+          sv: "Enligt Josuas bok skulle krigarna tåga runt Jeriko en gång om dagen i sex dagar och sju gånger den sjunde dagen. När basunerna ljöd och folket höjde sitt härskri föll muren. Israeliterna intog staden men skonade Rahab och hennes familj eftersom hon hade gömt spejarna.",
+          en: "In the book of Joshua, the fighting men were to march around Jericho once a day for six days and seven times on the seventh. When the trumpets sounded and the people shouted, the wall fell. The Israelites took the city but spared Rahab and her family because she had hidden the spies."
         },
-        references: ["Josh 6:1", "Josh 6:20"]
+        references: ["Josh 6:1", "Josh 6:20"],
+        ranges: { "Josh 6:1": [5, 5], "Josh 6:20": [25, 25] }
       }
     ]
   },

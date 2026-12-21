@@ -34,6 +34,7 @@ import { identificationNotes } from "./data/identification-notes.js";
 import { comparisonFor, separationKm } from "./data/location-comparison.js";
 import { addGeographyLayers, geographyLoader, shapeBounds, comparisonMarkers } from "./ui/selected-geography.js";
 import { placeContext } from "./data/place-context.js";
+import { illustrationFor } from "./data/place-illustrations.js";
 import { suggestPlaceNames } from "./data/search-suggestions.js";
 import { createJourneyMapData, placesInJourney, clusterJourneyStops } from "./data/journey-map.js";
 import { placeMatchesFilters, placeFilterFacets } from "./data/place-filters.js";
@@ -2726,7 +2727,7 @@ function renderDetails(place, visiblePlaces) {
       testaments: place.testaments.length === 2 ? t("Old & New Testament", "Gamla och Nya testamentet")
         : place.testaments.map(key => testamentLabel(key) || key).join(", ") || t("Related historical place", "Relaterad historisk plats")
     },
-    illustration: place.id === "a15257a",
+    illustration: illustrationFor(place.id, route?.id, locale.language),
     tab: state.detailTab, onTab: tab => setDetailTab(tab, place, visiblePlaces),
     context: stop?.text || introduction || context?.summary,
     contextLanguage: stop ? locale.language : introduction ? "sv" : "en",

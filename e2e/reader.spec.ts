@@ -117,3 +117,122 @@ test.describe("Reader regressions", { tag: "@smoke" }, () => {
     }
   });
 });
+
+test("Abraham’s stops load one landscape at a time with localized sources", async ({
+  page,
+}) => {
+  await page.route("https://**", (route) => route.abort());
+  const images: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(".webp")) images.push(request.url());
+  });
+  await page.goto("/?route=abraham_route&place=a6cf75c&lang=sv");
+  const scene = page.locator(".place-illustration");
+  const img = scene.locator("img");
+  const stops = [
+    "ur",
+    "haran",
+    "shechem",
+    "bethel",
+    "egypt",
+    "hebron",
+    "gerar",
+    "beersheba",
+  ];
+  for (const [index, stop] of stops.entries()) {
+    if (index) await page.getByRole("button", { name: "Nästa stopp" }).click();
+    await expect(scene).toHaveJSProperty("open", false);
+    await expect(img).toBeInViewport();
+    await expect(img).toHaveAttribute("src", new RegExp("/" + stop + "-"));
+    await expect(img).toHaveAttribute("alt", /\S/);
+    await expect(img).toHaveJSProperty("naturalWidth", 1080);
+    expect(images).toHaveLength(index + 1);
+    await scene.locator("summary").press("Enter");
+    await expect(scene).toContainText("AI-illustration");
+    await expect(scene.locator("a")).toHaveAttribute("href", /^https:\/\//);
+  }
+  await expect(scene).toContainText("Abrahams brunn");
+  await page.locator(".language-picker select").selectOption("en");
+  await expect(scene).toContainText("Abraham’s well");
+  await expect(img).toHaveAttribute("alt", /tamarisk and a stone-lined well/);
+  await page.getByRole("button", { name: "About this location" }).click();
+  await expect(img).toBeInViewport();
+  await expect(scene.locator("p")).toBeVisible();
+  await page.getByRole("button", { name: "Back to overview" }).click();
+  await expect(scene.locator("p")).toBeVisible();
+});
+
+test("Exodus follows the nine landscapes on a phone, including both Sinai stops", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("https://**", (route) => route.abort());
+  await page.goto("/?lang=sv&route=exodus_route&place=a079b21");
+  await page.locator("#mobilePlaceSummary").click();
+  const scene = page.locator(".place-illustration");
+  const img = scene.locator("img");
+  const stops = [
+    "rameses",
+    "succoth",
+    "rephidim",
+    "wilderness",
+    "sinai",
+    "kadesh",
+    "pisgah",
+    "gilgal",
+    "jericho",
+  ];
+  for (const [index, stop] of stops.entries()) {
+    if (index) await page.getByRole("button", { name: "Nästa stopp" }).click();
+    await expect(img).toBeInViewport();
+    await expect(img).toHaveAttribute("src", new RegExp("/" + stop + "-"));
+    await expect(img).toHaveJSProperty("naturalWidth", 1080);
+    await expect(img).toHaveAttribute("alt", /\S/);
+    await expect(scene).toHaveJSProperty("open", false);
+    await scene.locator("summary").click();
+    await expect(scene.locator("a")).toHaveAttribute("href", /^https:\/\//);
+    if (stop === "kadesh") {
+      await expect(page.locator(".place-context a").first()).toHaveAttribute(
+        "href",
+        /4%20Moseboken%2013%3A27-34&version=SFB15$/,
+      );
+    }
+  }
+  await expect(
+    page.getByRole("button", { name: "Nästa stopp" }),
+  ).toBeDisabled();
+});
+
+test("The reader keeps illustrations in their historical context", async ({
+  page,
+}) => {
+  await page.route("https://**", (route) => route.abort());
+  const scene = page.locator(".place-illustration");
+  await page.goto("/?place=a15257a");
+  await expect(scene.locator("summary")).toContainText("Modern skyline");
+  await page.goto("/?place=adf74d4");
+  await expect(scene).toContainText("Between Gerizim and Ebal");
+  await page.goto("/?route=kingdom_route&place=adf74d4");
+  await expect(page.locator("#detailPlaceTitle")).toHaveText("Shechem");
+  await expect(scene).toHaveCount(0);
+  await page.goto("/?place=a231f80");
+  await expect(scene).toContainText("The spring at Jericho");
+  await page.goto("/?route=jesus_final_route&place=aaf03fa");
+  await expect(page.locator("#detailPlaceTitle")).toHaveText("Jericho");
+  await expect(scene).toHaveCount(0);
+});
+
+test("An unavailable landscape leaves the episode and next stop usable on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("https://**", (route) => route.abort());
+  await page.route("**/ur-*.webp", (route) => route.abort());
+  await page.goto("/?route=abraham_route&place=a6cf75c");
+  await page.locator("#mobilePlaceSummary").click();
+  await expect(page.locator(".place-context p")).toBeInViewport();
+  await expect(page.locator(".place-illustration")).toHaveCount(0);
+  await page.getByRole("button", { name: "Next journey stop" }).click();
+  await expect(page.locator(".place-illustration img")).toBeInViewport();
+  await expect(page.locator(".place-context a").first()).toBeInViewport();
+});
