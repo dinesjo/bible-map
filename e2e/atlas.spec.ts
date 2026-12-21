@@ -90,7 +90,7 @@ test("The phone sheet and list remain usable without a map", async ({
   await page.getByRole("button", { name: "All 955 references" }).click();
   await page.locator("#referenceBookSelect").selectOption("Acts");
   await expect(page.locator(".reference-book")).toHaveCount(1);
-  await page.locator("#mobilePlaceSummary").click();
+  await page.getByRole("button", { name: "Close details" }).click();
   await expect(page.locator("#detailCard")).toBeHidden();
   await page.locator("#fallbackPlacesButton").click();
   await page.locator("#placesSearchInput").fill("Nazareth");
@@ -176,7 +176,7 @@ test("Phone reader and source details pass automated accessibility checks", asyn
   await page.locator("#referenceBookSelect").selectOption("Acts");
   await scan();
   await expect(page.locator(".reference-book")).toHaveCount(1);
-  await page.locator("#mobilePlaceSummary").click();
+  await page.getByRole("button", { name: "Close details" }).click();
   await page.locator("#aboutToggle").click();
   await page.getByText("Snapshot details").click();
   await expect(page.getByText("7eb18a5ee62f")).toBeVisible();
@@ -257,4 +257,111 @@ test("Short lists read in full on the overview and historical places need no emp
   await expect(
     panel.getByRole("button", { name: "About this location" }),
   ).toBeVisible();
+});
+
+test.describe("Mobile place sheet", () => {
+  test.use({ viewport: { width: 402, height: 874 }, hasTouch: true });
+
+  test("Drag the grip to read, scroll, and return to the same map", async ({
+    page,
+  }) => {
+    await page.goto("/?place=a15257a");
+    await page.addStyleTag({
+      content: ":root { --safe-top: 59px; --safe-bottom: 34px; }",
+    });
+    const summary = page.locator("#mobilePlaceSummary");
+    const sheet = page.getByRole("dialog", { name: "Jerusalem" });
+    await expect(summary).toBeVisible();
+    await expect(page.locator("#zoomIn")).toBeEnabled();
+    const header = await page.locator(".atlas-bar").boundingBox();
+    for (const selector of ["#placesToggle", "#mapViewSwitcher"]) {
+      const control = await page.locator(selector).boundingBox();
+      expect(control!.y).toBeGreaterThan(header!.y + header!.height);
+    }
+
+    // Exercise native touch scrolling and the drawer's touch arbitration.
+    const session = await page.context().newCDPSession(page);
+    async function swipe(y: number, distance: number) {
+      const x = 201;
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+      });
+      for (let i = 1; i <= 12; i++) {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x, y: y + (distance * i) / 12 }],
+        });
+      }
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+    }
+    const top = (await summary.boundingBox())!.y;
+    await swipe(top + 6, -9);
+    await expect(summary).toBeVisible();
+    await expect(page).toHaveURL(/place=a15257a/);
+    await swipe(top + 12, -510);
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator("#detailFocusButton")).toBeInViewport({
+      ratio: 1,
+    });
+    const action = await sheet.locator("#detailFocusButton").boundingBox();
+    expect(action!.y + action!.height).toBeLessThan(874 - 34);
+    await sheet.getByRole("button", { name: "All 955 references" }).tap();
+    const reader = page.locator("#detailCard");
+    await swipe(620, -280);
+    await expect
+      .poll(() => reader.evaluate((node) => node.scrollTop))
+      .toBeGreaterThan(0);
+    await expect(sheet).toBeVisible();
+    await swipe((await sheet.boundingBox())!.y + 18, 510);
+    await expect(sheet).toBeHidden();
+    await expect(summary).toBeFocused();
+    await expect(page).toHaveURL(/place=a15257a.*tab=references/);
+    await expect(page.locator("#placesToggle")).toBeEnabled();
+  });
+
+  test("Forward restores the reading position and resizing keeps one reader", async ({
+    page,
+  }) => {
+    await page.goto("/?place=a15257a");
+    const summary = page.locator("#mobilePlaceSummary");
+    await summary.tap();
+    await page.getByRole("button", { name: "All 955 references" }).tap();
+    const reader = page.locator("#detailCard");
+    await reader.evaluate((node) => {
+      node.scrollTop = 500;
+    });
+    await page.goBack();
+    await expect(reader).toBeHidden();
+    await page.goForward();
+    await expect(reader).toBeVisible();
+    await expect
+      .poll(() => reader.evaluate((node) => node.scrollTop))
+      .toBe(500);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator("#inspectorPanel > #detailCard")).toBeVisible();
+    await expect(reader).toHaveCount(1);
+    await expect(page.locator(".place-sheet-portal")).toHaveCount(0);
+    await expect(page.locator("#referenceBookSelect")).toBeVisible();
+    await expect
+      .poll(() => reader.evaluate((node) => node.scrollTop))
+      .toBe(500);
+    // Let the browser dispatch the desktop scroll before the phone layout
+    // hides the panel and resets its scrollTop.
+    await reader.evaluate(
+      (node) =>
+        new Promise<void>((resolve) => {
+          node.addEventListener("scroll", () => resolve(), { once: true });
+          node.scrollTop = 300;
+        }),
+    );
+    await page.setViewportSize({ width: 402, height: 874 });
+    await summary.tap();
+    await expect
+      .poll(() => reader.evaluate((node) => node.scrollTop))
+      .toBe(300);
+  });
 });

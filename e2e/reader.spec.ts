@@ -80,7 +80,9 @@ test.describe("Reader regressions", { tag: "@smoke" }, () => {
     const row = page.locator(".index-entry").first();
     await row.press("Enter");
     const summary = page.locator("#mobilePlaceSummary");
-    await expect(summary).toBeFocused();
+    await expect(
+      page.getByRole("button", { name: "Close details" }),
+    ).toBeFocused();
     await page.getByRole("button", { name: "Browse places" }).press("Enter");
     await expect(page.locator("#placesPanel")).toHaveAttribute(
       "aria-hidden",

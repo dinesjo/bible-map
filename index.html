@@ -232,12 +232,13 @@
         </div>
       </section>
 
-      <section class="inspector-panel glass" id="inspectorPanel" aria-label="Place information" data-sv-label="Platsinformation" tabindex="-1" data-sheet-state="peek">
+      <section class="inspector-panel glass" id="inspectorPanel" aria-label="Place information" data-sv-label="Platsinformation" tabindex="-1">
         <button
           class="mobile-place-summary"
           id="mobilePlaceSummary"
           type="button"
           aria-controls="detailCard"
+          aria-haspopup="dialog"
           aria-expanded="false"
         >
           <span class="selected-place-copy">
@@ -249,18 +250,9 @@
             <svg class="ui-icon summary-toggle-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
           </span>
         </button>
+        <div id="placeSheet"></div>
         <section class="detail-card" id="detailCard"></section>
       </section>
-
-      <button
-        class="place-detail-scrim"
-        id="placeDetailScrim"
-        type="button"
-        aria-label="Back to map" data-sv-label="Tillbaka till kartan"
-        aria-hidden="true"
-        tabindex="-1"
-        hidden
-      ></button>
 
       <section class="drawer-panel filter-panel glass" id="filterPanel" role="dialog" aria-modal="false" aria-labelledby="filterTitle" aria-hidden="true">
         <div class="drawer-head">

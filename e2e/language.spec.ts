@@ -108,7 +108,7 @@ test("Swedish journey on a narrow phone", async ({ page }) => {
     "href",
     /Johannesevangeliet%202%3A1-11&version=SFB15/,
   );
-  await page.locator("#mobilePlaceSummary").click();
+  await page.getByRole("button", { name: "Stäng detaljer" }).click();
   await page.getByRole("combobox", { name: "Språk" }).selectOption("en");
   await expect(page.locator("#mobilePlaceSummary")).toContainText("Cana");
 });
@@ -291,7 +291,7 @@ test("Zoom and map credits remain accessible above a long place summary", async 
     await attribution.click();
     await page.locator("#mobilePlaceSummary").click();
     await expect(page.locator("#detailPlaceTitle")).toBeVisible();
-    await page.locator("#mobilePlaceSummary").click();
+    await page.getByRole("button", { name: "Stäng detaljer" }).click();
     await expect(page.locator("#mobilePlaceSummary")).toHaveAttribute(
       "aria-expanded",
       "false",
