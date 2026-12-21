@@ -21,6 +21,7 @@ function visualAsset(pattern) {
 
 const paths = [
   ["/", "text/html"],
+  ["/version.json", "application/json"],
   ["/data/openbible-places.json", "application/json"],
   [entry, "application/javascript"],
   [`/assets/${renderer}`, "application/javascript"],
